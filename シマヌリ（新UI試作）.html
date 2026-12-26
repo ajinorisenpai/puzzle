@@ -1,0 +1,1530 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>シマヌリ — 島を塗る論理パズル</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;700&family=Zen+Maru+Gothic:wght@700;900&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ink:#233238; --paper:#fffaf0; --paper-edge:#efe3c8;
+  /* the original palette: sea stripes and the terrain steps (cross count) */
+  --sea1:#8fdcef; --sea2:#6cc8e2; --sea-ink:#0d4a5c;
+  --l0:#f6d27a; --l1:#f2b65e; --l2:#a5d36a; --l3:#5cb85c; --l4:#2f8f5b;
+  --l0s:#d9ad4f; --l1s:#cf8f3c; --l2s:#7fae48; --l3s:#3f9443; --l4s:#21704a;
+  --accent:#ff7a59; --shadow:rgba(13,74,92,.28);
+  --blank:#fffaf0; --grid:#6cc8e2; --err:#e5484d; --hint:#ff9f1c; --ok:#2f8f5b;
+}
+@media (prefers-color-scheme:dark){
+  :root{ --sea1:#2f7f95; --sea2:#276b80; --sea-ink:#e6f7fb; --paper:#f3ecdc; --shadow:rgba(0,0,0,.4); --grid:#276b80; }
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;color:var(--ink);-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;
+  font-family:"Zen Maru Gothic","Zen Kaku Gothic New",system-ui,sans-serif}
+/* the whole screen is the same sea as the board's sea cells, drifting the same way */
+body{background:repeating-linear-gradient(-30deg,var(--sea1) 0 7px,var(--sea2) 7px 10px);background-size:24px 24px;animation:drift 6s linear infinite}
+@keyframes drift{to{background-position:24px 0}}
+main.app{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;
+  padding:calc(10px + env(safe-area-inset-top)) 10px calc(14px + env(safe-area-inset-bottom))}
+
+.top{width:100%;max-width:520px;display:flex;justify-content:space-between;align-items:center;padding:0 6px}
+.mark{display:flex;align-items:baseline;gap:10px;background:var(--paper);border-radius:12px;padding:6px 12px 7px;box-shadow:0 3px 0 var(--paper-edge)}
+.mark b{font-weight:900;font-size:19px;letter-spacing:.12em}
+.mark span{font-size:12px;opacity:.6}
+.fab{width:44px;height:44px;border-radius:12px;border:0;background:var(--paper);color:var(--ink);display:inline-flex;align-items:center;justify-content:center;
+  box-shadow:0 3px 0 var(--paper-edge);cursor:pointer;padding:0;transition:transform .1s}
+.fab svg{width:20px;height:20px}
+.fab:active{transform:translateY(3px);box-shadow:none}
+
+.stage{width:100%;display:flex;justify-content:center}
+.boardwrap{position:relative}
+.boardwrap::after{content:"";position:absolute;inset:-5px;border:2px solid rgba(255,255,255,.85);border-radius:11px;pointer-events:none;z-index:0}
+.boardwrap.is3d::after{display:none}
+#board{display:grid;touch-action:none;position:relative}
+#shade{position:absolute;left:0;top:0;display:grid;pointer-events:none;filter:blur(3px);clip-path:inset(0 round 6px)}
+#shade i.on{transform:translate(1px,4px) scale(.94)}
+#shade i{aspect-ratio:1;display:block}
+#shade i.on{background:var(--shadow)}
+.cell{position:relative;aspect-ratio:1;display:flex;align-items:center;justify-content:center;cursor:pointer;
+  font-weight:900;font-size:var(--cellFont,22px);color:var(--ink)}
+/* undecided: a sheet of paper laid on the sea */
+.cell::before{content:"";position:absolute;inset:2px;border-radius:6px;background:var(--paper);box-shadow:0 2px 0 var(--paper-edge);transition:opacity .16s,transform .16s}
+.cell.sea::before{background:rgba(255,255,255,.2);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.6)}
+.cell.sea{color:var(--sea-ink)}
+.cell.sea .n{text-shadow:0 0 6px var(--sea1),0 0 2px var(--sea1)}
+/* island: drawn inside the cell (same 2px margin as the tiles) so it never covers the grid or the board frame.
+   Sides that touch other island cells reach the edge, so one island reads as one landform. */
+.cell.land::before{display:none}
+#isle{position:absolute;left:0;top:0;pointer-events:none;overflow:hidden;z-index:1}
+#isle .pop{animation:ipop .22s ease-out;transform-box:fill-box;transform-origin:center}
+@keyframes ipop{0%{transform:scale(.86)}60%{transform:scale(1.05)}100%{transform:none}}
+.cell.l0{--lc:var(--l0);--ls:var(--l0s);color:#7a4b12}
+.cell.l1{--lc:var(--l1);--ls:var(--l1s);color:#6b3e0c}
+.cell.l2{--lc:var(--l2);--ls:var(--l2s);color:#2f5216}
+.cell.l3{--lc:var(--l3);--ls:var(--l3s);color:#fff}
+.cell.l4{--lc:var(--l4);--ls:var(--l4s);color:#fff}
+.cell.pop{animation:pop .22s ease-out}
+@keyframes pop{0%{transform:scale(.82)}60%{transform:scale(1.07)}100%{transform:scale(1)}}
+.cell .n{position:relative;z-index:2;line-height:1;transition:opacity .2s}
+.cell.ok .n{opacity:.35}
+.cell.over .n{color:var(--err)}
+.cell.land.over .n{color:#fff;background:var(--err);border-radius:8px;padding:2px 5px}
+.cell.hint::after,.cell.src::after,.cell.err::after{content:"";position:absolute;inset:3px;border-radius:7px;z-index:3;pointer-events:none}
+.cell.hint::after{box-shadow:0 0 0 3px var(--hint);animation:pulse 1s ease-in-out infinite}
+.cell.src::after{box-shadow:0 0 0 3px color-mix(in srgb,var(--hint) 55%,transparent)}
+.cell.err::after{box-shadow:0 0 0 3px var(--err)}
+@keyframes pulse{50%{box-shadow:0 0 0 5px var(--hint)}}
+.won .cell{cursor:default}
+.busy{position:absolute;inset:0;display:none;align-items:center;justify-content:center;font-size:14px}
+.busy.on{display:flex}
+
+/* right under the board: the two materials you paint with, and two helpers */
+.dock{display:flex;align-items:flex-end;gap:14px;padding-top:18px}
+.dock.nohint #hintBtn{display:none}
+.tool{display:flex;flex-direction:column;align-items:center;gap:5px;border:0;background:none;padding:0;font:inherit;font-size:11px;font-weight:700;color:var(--ink);cursor:pointer}
+.tool .lbl{background:var(--paper);border-radius:6px;padding:1px 7px}
+.tool .ic{width:46px;height:46px;border-radius:12px;background:var(--paper);box-shadow:0 3px 0 var(--paper-edge);display:flex;align-items:center;justify-content:center}
+.tool .ic svg{width:20px;height:20px}
+.tool:active .ic{transform:translateY(3px);box-shadow:none}
+.pen .ic{width:62px;height:62px;border-radius:14px;transition:transform .15s cubic-bezier(.3,1.6,.5,1)}
+.pen[data-pen="1"] .ic{background:linear-gradient(135deg,var(--l0) 0 34%,var(--l2) 34% 67%,var(--l3) 67%);box-shadow:0 5px 0 var(--l2s)}
+.pen[data-pen="2"] .ic{background:repeating-linear-gradient(-30deg,var(--sea1) 0 7px,var(--sea2) 7px 10px);background-size:24px 24px;animation:drift 6s linear infinite;box-shadow:0 5px 0 #4aa6c2,inset 0 0 0 3px var(--paper)}
+.pen[aria-pressed="true"] .ic{transform:translateY(-5px);outline:3px solid var(--ink);outline-offset:3px}
+.pen[aria-pressed="false"]{opacity:.85}
+
+#status{min-height:40px;max-width:min(94vw,440px);display:flex;align-items:center;justify-content:center}
+#status > *{display:none}
+#status.on > *,#status.on{display:flex}
+#statusIn{background:var(--paper);border-radius:12px;padding:8px 12px;font-size:13px;line-height:1.55;box-shadow:0 3px 0 var(--paper-edge);
+  font-family:"Zen Kaku Gothic New",system-ui,sans-serif;opacity:0;transition:opacity .2s}
+#status.on #statusIn{opacity:1}
+#statusIn b{color:var(--accent)}
+#statusIn .lesson{display:flex;flex-direction:column;gap:3px}
+#statusIn .lesson span b{color:var(--ink);font-weight:700}
+.cell.guide::after{content:"";position:absolute;inset:3px;border-radius:7px;z-index:3;pointer-events:none;box-shadow:0 0 0 4px #ffc21a,0 0 16px 4px rgba(255,194,26,.7);animation:glow 1.8s ease-in-out infinite}
+.cell.guide.key::after{box-shadow:0 0 0 3px var(--accent),0 0 14px 3px rgba(255,122,89,.55)}
+.cell.gsrc::after{content:"";position:absolute;inset:3px;border-radius:7px;z-index:3;pointer-events:none;border:3px dashed #f0a800}
+@keyframes glow{50%{opacity:.45}}
+#statusIn .btn{white-space:nowrap;flex:0 0 auto}
+#statusIn:has(.lesson){display:flex;gap:12px;align-items:center}
+.row,.hintrow{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.btn{border:0;background:#fff;color:var(--ink);font:inherit;font-size:13px;font-weight:700;padding:7px 12px;border-radius:9px;box-shadow:0 2px 0 var(--paper-edge);cursor:pointer}
+.btn.primary{background:var(--accent);color:#fff;box-shadow:0 2px 0 #d95e40}
+
+.dlg{position:fixed;inset:0;z-index:60;display:none;align-items:flex-end;justify-content:center;background:rgba(13,74,92,.35)}
+.dlg.on{display:flex;animation:fade .18s ease both}
+@keyframes fade{from{opacity:0}}
+.dlgcard{width:min(100%,520px);max-height:86%;display:flex;flex-direction:column;background:var(--paper);border-radius:18px 18px 0 0;padding-bottom:env(safe-area-inset-bottom);animation:up .22s cubic-bezier(.2,.9,.3,1) both}
+@keyframes up{from{transform:translateY(40px)}}
+.dlghead{display:flex;align-items:center;justify-content:space-between;padding:14px 16px 4px 20px}
+.dlghead h2{margin:0;font-weight:900;font-size:18px;letter-spacing:.08em}
+.dlghead .fab{width:38px;height:38px;background:#fff}
+.dlgbody{overflow-y:auto;padding:0 20px 8px;font-size:14px;line-height:1.75;font-family:"Zen Kaku Gothic New",system-ui,sans-serif}
+.dlgbody h3{font-size:13px;margin:14px 0 2px;font-family:"Zen Maru Gothic",sans-serif;color:#c85a3f}
+.dlgbody ul{padding-left:1.1em;margin:2px 0}
+.dlgbody .note{font-size:12px;opacity:.6}
+.dlgfoot{padding:10px 20px 16px;display:flex;justify-content:flex-end}
+.ex{display:flex;gap:14px;align-items:center;margin:8px 0;justify-content:center}
+.mini{display:grid;gap:2px;padding:2px;background:var(--paper-edge);border-radius:8px;width:130px}
+.mini div{aspect-ratio:1;border-radius:3px;background:#fff;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:13px}
+.mini .k{background:var(--l3);color:#fff}
+.mini .s{background:repeating-linear-gradient(-30deg,var(--sea1) 0 4px,var(--sea2) 4px 6px);color:var(--sea-ink)}
+.menu{display:flex;flex-direction:column;gap:2px;padding:4px 12px 12px}
+.menu .row2{display:flex;gap:8px;padding:6px 8px 10px}
+.sel{flex:1;appearance:none;-webkit-appearance:none;font:inherit;font-size:15px;font-weight:700;color:var(--ink);background:#fff;border:0;border-radius:10px;padding:11px;text-align:center;box-shadow:0 2px 0 var(--paper-edge)}
+.mi{display:flex;align-items:center;gap:14px;border:0;background:none;font:inherit;font-size:15px;color:var(--ink);padding:11px 8px;border-radius:10px;cursor:pointer;text-align:left}
+.mi:active{background:#fff}
+.mi svg{width:20px;height:20px;flex:0 0 20px}
+.mi.big{background:var(--accent);color:#fff;justify-content:center;font-weight:900;letter-spacing:.1em;margin:0 8px 6px;box-shadow:0 3px 0 #d95e40}
+.mi.dbg{font-size:12px;opacity:.5}
+.mi .r{margin-left:auto;font-size:13px;opacity:.6}
+
+
+/* ---------- the archipelago (stage select) ---------- */
+#mapView{position:fixed;inset:0;overflow-y:auto;overflow-x:hidden;display:none;-webkit-overflow-scrolling:touch}
+body.onmap #mapView{display:block}
+body.onmap main.app,body.onmap #status{display:none}
+body.onmap #checkBtn,body.onmap #resetBtn{display:none}
+.maptop{position:sticky;top:0;z-index:5;display:flex;justify-content:space-between;align-items:center;max-width:520px;margin:0 auto;
+  padding:calc(10px + env(safe-area-inset-top)) 16px 8px}
+.mapin{position:relative;max-width:480px;margin:0 auto;padding-bottom:calc(40px + env(safe-area-inset-bottom))}
+.sea-h{position:relative;display:flex;align-items:baseline;gap:10px;margin:22px 16px 0;background:var(--paper);border-radius:12px;padding:8px 14px;box-shadow:0 3px 0 var(--paper-edge);width:max-content;max-width:calc(100% - 32px)}
+.sea-h b{font-weight:900;font-size:17px;letter-spacing:.1em}
+.sea-h span{font-size:12px;opacity:.65}
+.sea-h .cnt{margin-left:6px;font-weight:700;opacity:.8}
+.sea-h.locked{opacity:.6}
+.region{position:relative}
+.route{position:absolute;left:0;top:0;pointer-events:none;overflow:visible}
+.node{-webkit-appearance:none;appearance:none;color:var(--ink);position:absolute;width:92px;height:108px;margin-left:-46px;border:0;background:none;padding:0;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px}
+.node svg{display:block;overflow:visible}
+.node .no{font-size:13px;font-weight:900;color:var(--ink);background:var(--paper);border-radius:7px;padding:1px 8px;box-shadow:0 2px 0 var(--paper-edge);font-variant-numeric:tabular-nums}
+.node.cleared .no{display:inline-flex;align-items:center;gap:2px;color:var(--l4);padding:1px 8px 1px 6px}
+.node.cleared .no svg{width:9px;height:9px;opacity:.85}
+.node.locked{cursor:default}
+.node.locked .no{opacity:.55;background:transparent;box-shadow:none;color:#fff}
+.node.float svg{animation:bob 2.8s ease-in-out infinite}
+.node.next .no{background:var(--ink);color:#fff;box-shadow:none}
+@keyframes bob{50%{transform:translateY(-3px)}}
+.node.pop svg{animation:npop .5s cubic-bezier(.3,1.6,.5,1)}
+@keyframes npop{0%{transform:scale(.6);opacity:.3}100%{transform:none;opacity:1}}
+.node:active:not(.locked) svg{transform:translateY(2px)}
+.mark{cursor:default}
+#mapBtn{margin-right:8px}
+.top .left{display:flex;align-items:center}
+#v3c{position:absolute;left:0;top:0;display:none;touch-action:none;cursor:grab;z-index:4}
+#v3c.on{display:block}
+.boardwrap.is3d #board,.boardwrap.is3d #shade,.boardwrap.is3d #isle{visibility:hidden}
+</style>
+</head>
+<body>
+<main class="app">
+<div class="top">
+  <div class="left"><button class="fab" id="mapBtn" aria-label="地図に戻る"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><div class="mark"><b id="titleB">シマヌリ</b><span id="metaL"></span></div></div>
+  <button class="fab" id="menuBtn" aria-label="メニュー"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 7h14M5 12h14M5 17h14"/></svg></button>
+</div>
+
+<div class="stage">
+  <div class="boardwrap">
+    <div id="board"></div>
+    <svg id="isle" aria-hidden="true"></svg>
+    <canvas id="v3c"></canvas>
+    <div class="busy" id="busy">……</div>
+  </div>
+</div>
+
+<div class="dock nohint" id="dock">
+  <button class="tool" id="undoBtn" aria-label="戻す"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6L4 11l5 5"/><path d="M4 11h11a5 5 0 0 1 0 10h-3"/></svg></span><span class="lbl">戻す</span></button>
+  <button class="tool pen" data-pen="1" aria-pressed="true"><span class="ic"></span><span class="lbl">島</span></button>
+  <button class="tool pen" data-pen="2" aria-pressed="false"><span class="ic"><svg viewBox="0 0 30 30" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" style="width:28px;height:28px"><path d="M4 12c3-3 5-3 7.5 0s4.5 3 7 0 4.5-3 7.5 0"/><path d="M4 19c3-3 5-3 7.5 0s4.5 3 7 0 4.5-3 7.5 0"/></svg></span><span class="lbl">海</span></button>
+  <button class="tool" id="hintBtn" aria-label="ヒント"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 17h6M10 20.5h4"/><path d="M12 3.5a5.5 5.5 0 0 0-3.4 9.8c.6.5.9 1.1.9 1.9V15h5v-.8c0-.8.3-1.4.9-1.9A5.5 5.5 0 0 0 12 3.5z"/></svg></span><span class="lbl">ヒント</span></button>
+</div>
+<div id="status"><div id="statusIn"></div></div>
+</main>
+
+<div id="mapView">
+  <div class="maptop">
+    <div class="mark"><b>シマヌリ</b><span id="mapCount"></span></div>
+    <button class="fab" id="mapMenuBtn" aria-label="メニュー"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 7h14M5 12h14M5 17h14"/></svg></button>
+  </div>
+  <div class="mapin" id="mapIn"></div>
+</div>
+
+<div class="dlg" id="menuDlg" role="dialog" aria-modal="true" aria-label="メニュー">
+  <div class="dlgcard">
+    <div class="dlghead"><h2>メニュー</h2><button class="fab" id="menuClose" aria-label="閉じる"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div class="menu">
+      <div class="row2">
+        <select class="sel" id="sizeSel" aria-label="サイズ"><option value="6">6×6</option><option value="7">7×7</option><option value="8">8×8</option></select>
+        <select class="sel" id="diffSel" aria-label="難易度"><option value="easy">やさしい</option><option value="normal">ふつう</option><option value="hard">むずかしい</option></select>
+      </div>
+      <button class="mi big" id="newBtn">フリープレイで新しい島</button>
+      <button class="mi" id="checkBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg>ここまでを点検</button>
+      <button class="mi" id="resetBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 12a8 8 0 1 0 2.3-5.6"/><path d="M4 4v4h4"/></svg>最初から</button>
+      <button class="mi" id="rulesBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M9.8 9.5a2.3 2.3 0 1 1 3.2 2.1c-.6.3-1 .8-1 1.5v.4M12 16.8v.01"/></svg>遊び方</button>
+      <button class="mi" id="hintToggle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 17h6M10 20.5h4"/><path d="M12 3.5a5.5 5.5 0 0 0-3.4 9.8c.6.5.9 1.1.9 1.9V15h5v-.8c0-.8.3-1.4.9-1.9A5.5 5.5 0 0 0 12 3.5z"/></svg>ヒントを使う<span class="r" id="hintState">オフ</span></button>
+      <button class="mi" id="soundBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M17 9a4 4 0 0 1 0 6"/></svg>効果音<span class="r" id="soundState">オン</span></button>
+      <button class="mi dbg" id="debugSolve">デバッグ：解く</button>
+    </div>
+  </div>
+</div>
+
+
+<div class="dlg" id="rulesDlg" role="dialog" aria-modal="true" aria-labelledby="rulesTitle">
+  <div class="dlgcard">
+    <div class="dlghead"><h2 id="rulesTitle">遊び方</h2><button class="fab" id="rulesClose" aria-label="閉じる"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div class="dlgbody">
+      <h3>ルール</h3>
+      <ul>
+    <li>いくつかのマスを塗って<b>島をひとつ</b>作ります。島のマスは上下左右でつながった1つのかたまりです。</li>
+    <li>島の中に<b>湖があってはいけません</b>。島でないマス（海）は、海だけを通って盤の外周までたどり着ける必要があります。</li>
+    <li>数字は、<b>そのマス自身と上下左右の十字5マスのうち、島のマスの数</b>（0〜5）です。</li>
+  </ul>
+      <div class="ex">
+        <div class="mini" style="grid-template-columns:repeat(5,1fr)" id="exQ"></div>
+        <span>→</span>
+        <div class="mini" style="grid-template-columns:repeat(5,1fr)" id="exA"></div>
+      </div>
+      <h3>操作</h3>
+      <ul>
+        <li>盤面の下の「島」「海」で塗るものを選び、マスをタップ。もう一度タップすると消えます。</li>
+        <li>指を滑らせると、まとめて塗れます。マウスでは右クリック（右ドラッグ）で海を塗れます。</li>
+        <li>島も海も、すべてのマスを塗るとクリアです。</li>
+        <li>十字がちょうど満たされた数字は薄くなり、数が合わなくなると赤くなります。</li>
+        <li>メニューの「ヒントを使う」をオンにすると、盤面の下に「ヒント」が出ます。次に推論で決まるマスと理由を表示します。</li>
+      </ul>
+      <h3>推論の手筋</h3>
+      <ul>
+    <li><b>数え上げ</b>：十字の中の島がすでに数字と同じなら、残りは海。未確定のマスを全部島にしてやっと数字に届くなら、全部島。</li>
+    <li><b>重なり</b>：近くの2つの数字の十字は一部が重なります。重なり部分に入る島の数の範囲を絞ると、はみ出した部分が決まることがあります。</li>
+    <li><b>斜め禁止</b>：2×2で島どうし・海どうしが斜めにだけ接する市松模様は作れません（島がつながっていると、片方の海が湖になってしまいます）。</li>
+    <li><b>連結</b>：島から切り離されるマスは海。そこを海にすると島が分断されるマスは島。</li>
+    <li><b>湖なし</b>：外周まで抜けられないマスは島。そこを島にすると海が閉じ込められるマスは海。</li>
+    <li><b>仮定</b>（むずかしいのみ）：一方を仮に置いて上の規則を進めると矛盾が出るなら、もう一方に決まります。</li>
+  </ul>
+      <p class="note">どの問題も、生成時にこれらの規則だけで最後まで解けることを確認しています。</p>
+    </div>
+    <div class="dlgfoot"><button class="btn primary" id="rulesOk">はじめる</button></div>
+  </div>
+</div>
+
+
+<script>
+// シマヌリ engine: rules, solver, generator
+// cell state: -1 unknown, 0 white, 1 black
+const Shima = (() => {
+  function mkGeom(W, H, self) {
+    const N = W * H, nb = [], border = [];
+    for (let i = 0; i < N; i++) {
+      const x = i % W, y = (i / W) | 0, a = [];
+      if (y > 0) a.push(i - W);
+      if (y < H - 1) a.push(i + W);
+      if (x > 0) a.push(i - 1);
+      if (x < W - 1) a.push(i + 1);
+      nb.push(a);
+      border.push(x === 0 || y === 0 || x === W - 1 || y === H - 1);
+    }
+    const blocks = [];
+    for (let y = 0; y < H - 1; y++) for (let x = 0; x < W - 1; x++) {
+      const a = y * W + x; blocks.push([a, a + 1, a + W, a + W + 1]); // a b / c d
+    }
+    const cnb = nb.map((a, i) => self ? [i, ...a] : a);
+    return { W, H, N, nb, cnb, border, blocks, self: !!self };
+  }
+
+  // BFS over cells where pass(i) is true, from sources
+  function reach(g, sources, pass) {
+    const seen = new Uint8Array(g.N), q = [];
+    for (const s of sources) if (pass(s) && !seen[s]) { seen[s] = 1; q.push(s); }
+    while (q.length) {
+      const i = q.pop();
+      for (const j of g.nb[i]) if (!seen[j] && pass(j)) { seen[j] = 1; q.push(j); }
+    }
+    return seen;
+  }
+
+  // ---- individual rule scanners. Each returns array of {i,v,rule,src} or 'X' (contradiction)
+  function ruleCount(g, st, clues, firstOnly) {
+    const out = [];
+    for (let k = 0; k < g.N; k++) {
+      const n = clues[k]; if (n == null) continue;
+      let b = 0; const u = [];
+      for (const j of g.cnb[k]) { if (st[j] === 1) b++; else if (st[j] === -1) u.push(j); }
+      if (b > n || b + u.length < n) return 'X';
+      if (!u.length) continue;
+      if (b === n) { for (const j of u) out.push({ i: j, v: 0, rule: 'full', src: [k] }); }
+      else if (b + u.length === n) { for (const j of u) out.push({ i: j, v: 1, rule: 'need', src: [k] }); }
+      if (firstOnly && out.length) return out;
+    }
+    return out;
+  }
+
+  function ruleDiag(g, st, firstOnly) {
+    const out = [];
+    for (const [a, b, c, d] of g.blocks) {
+      for (const [p, q, r, s] of [[a, d, b, c], [b, c, a, d]]) {
+        // p,q diagonal pair; r,s other pair
+        if (st[p] !== -1 && st[p] === st[q]) {
+          const X = st[p];
+          if (st[r] === 1 - X && st[s] === 1 - X) return 'X';
+          if (st[r] === 1 - X && st[s] === -1) out.push({ i: s, v: X, rule: 'diag', src: [a, b, c, d] });
+          if (st[s] === 1 - X && st[r] === -1) out.push({ i: r, v: X, rule: 'diag', src: [a, b, c, d] });
+        }
+      }
+      if (firstOnly && out.length) return out;
+    }
+    return out;
+  }
+
+
+  // overlap of two clue areas (subset/difference reasoning)
+  function ruleOverlap(g, st, clues, firstOnly) {
+    const out = [];
+    const ks = []; for (let k = 0; k < g.N; k++) if (clues[k] != null) ks.push(k);
+    const info = k => {
+      let b = 0; const u = [];
+      for (const j of g.cnb[k]) { if (st[j] === 1) b++; else if (st[j] === -1) u.push(j); }
+      return { need: clues[k] - b, u };
+    };
+    for (let x = 0; x < ks.length; x++) for (let y = x + 1; y < ks.length; y++) {
+      const A = ks[x], B = ks[y];
+      const ax = A % g.W, ay = (A / g.W) | 0, bx = B % g.W, by = (B / g.W) | 0;
+      if (Math.abs(ax - bx) + Math.abs(ay - by) > 2) continue;
+      const a = info(A), b = info(B);
+      const bs = new Set(b.u), I = a.u.filter(j => bs.has(j));
+      if (!I.length) continue;
+      const is = new Set(I), Ao = a.u.filter(j => !is.has(j)), Bo = b.u.filter(j => !is.has(j));
+      const lo = Math.max(0, a.need - Ao.length, b.need - Bo.length), hi = Math.min(I.length, a.need, b.need);
+      if (lo > hi) return 'X';
+      const push = (cells, v) => { for (const j of cells) out.push({ i: j, v, rule: 'overlap', src: [A, B] }); };
+      if (Ao.length) { if (a.need - hi === Ao.length) push(Ao, 1); else if (a.need - lo === 0) push(Ao, 0); }
+      if (Bo.length) { if (b.need - hi === Bo.length) push(Bo, 1); else if (b.need - lo === 0) push(Bo, 0); }
+      if (lo === I.length) push(I, 1); else if (hi === 0) push(I, 0);
+      if (firstOnly && out.length) return out;
+    }
+    return out;
+  }
+
+  function ruleConn(g, st, firstOnly) {
+    const out = [];
+    const blacks = []; for (let i = 0; i < g.N; i++) if (st[i] === 1) blacks.push(i);
+    // black connectivity
+    if (blacks.length) {
+      const r = reach(g, [blacks[0]], i => st[i] !== 0);
+      for (const b of blacks) if (!r[b]) return 'X';
+      for (let i = 0; i < g.N; i++) if (st[i] === -1 && !r[i]) { out.push({ i, v: 0, rule: 'isolated', src: [] }); if (firstOnly) return out; }
+      for (let u = 0; u < g.N; u++) {
+        if (st[u] !== -1 || !r[u]) continue;
+        const r2 = reach(g, [blacks[0]], i => i !== u && st[i] !== 0);
+        if (blacks.some(b => !r2[b])) { out.push({ i: u, v: 1, rule: 'bridge', src: [] }); if (firstOnly) return out; }
+      }
+    }
+    // white must reach border
+    const srcs = []; for (let i = 0; i < g.N; i++) if (g.border[i]) srcs.push(i);
+    const rw = reach(g, srcs, i => st[i] !== 1);
+    const whites = []; for (let i = 0; i < g.N; i++) if (st[i] === 0) whites.push(i);
+    for (const w of whites) if (!rw[w]) return 'X';
+    for (let i = 0; i < g.N; i++) if (st[i] === -1 && !rw[i]) { out.push({ i, v: 1, rule: 'enclosed', src: [] }); if (firstOnly) return out; }
+    for (let u = 0; u < g.N; u++) {
+      if (st[u] !== -1 || !rw[u]) continue;
+      const r2 = reach(g, srcs.filter(s => s !== u), i => i !== u && st[i] !== 1);
+      if (whites.some(w => !r2[w])) { out.push({ i: u, v: 0, rule: 'escape', src: [] }); if (firstOnly) return out; }
+    }
+    return out;
+  }
+
+  function finalCheck(g, st) {
+    // complete grid: must have >=1 black (other rules already enforce connectivity)
+    for (let i = 0; i < g.N; i++) if (st[i] === 1) return true;
+    return false;
+  }
+
+  // batch propagate up to level (1: count+diag, 2: +connectivity). returns {ok, used:Set}
+  function propagate(g, st, clues, level, used) {
+    for (;;) {
+      let changed = false;
+      for (const [lv, fn] of [[1, () => ruleCount(g, st, clues, false)], [1, () => ruleDiag(g, st, false)], [1, () => ruleOverlap(g, st, clues, false)], [2, () => ruleConn(g, st, false)]]) {
+        if (lv > level) continue;
+        const r = fn();
+        if (r === 'X') return false;
+        for (const d of r) {
+          if (st[d.i] === -1) { st[d.i] = d.v; changed = true; if (used) used.add(lv); }
+          else if (st[d.i] !== d.v) return false;
+        }
+        if (changed) break;
+      }
+      if (!changed) break;
+    }
+    if (st.indexOf(-1) < 0 && !finalCheck(g, st)) return false;
+    return true;
+  }
+
+  function ruleTrial(g, st, clues, firstOnly) {
+    const out = [];
+    for (let u = 0; u < g.N; u++) {
+      if (st[u] !== -1) continue;
+      for (const v of [1, 0]) {
+        const t = st.slice(); t[u] = v;
+        if (!propagate(g, t, clues, 2, null)) {
+          out.push({ i: u, v: 1 - v, rule: 'trial', src: [], tried: v });
+          if (firstOnly) return out;
+          break;
+        }
+      }
+    }
+    return out;
+  }
+
+
+
+  // single easiest step (for hints)
+  function nextStep(g, st, clues, level) {
+    const order = [[1, () => ruleCount(g, st, clues, true)], [1, () => ruleDiag(g, st, true)], [1, () => ruleOverlap(g, st, clues, true)], [2, () => ruleConn(g, st, true)], [3, () => ruleTrial(g, st, clues, true)]];
+    for (const [lv, fn] of order) {
+      if (lv > level) continue;
+      const r = fn();
+      if (r === 'X') return { contra: true };
+      if (r.length) return Object.assign({ level: lv }, r[0]);
+    }
+    return null;
+  }
+
+  // solve from scratch. returns {solved, st, maxLevel, trials}
+  function solve(g, clues, level) {
+    const st = new Array(g.N).fill(-1), used = new Set();
+    let trials = 0;
+    for (;;) {
+      if (!propagate(g, st, clues, Math.min(level, 2), used)) return { solved: false, contra: true };
+      if (st.indexOf(-1) < 0) break;
+      if (level < 3) return { solved: false, st };
+      const t = ruleTrial(g, st, clues, true);
+      if (!t.length) return { solved: false, st };
+      st[t[0].i] = t[0].v; trials++; used.add(3);
+    }
+    return { solved: true, st, maxLevel: Math.max(0, ...used), trials };
+  }
+
+  // exhaustive solution counter (for verification), up to limit
+  function countSolutions(g, clues, limit = 2) {
+    let count = 0;
+    (function rec(st) {
+      if (count >= limit) return;
+      if (!propagate(g, st, clues, 2, null)) return;
+      const u = st.indexOf(-1);
+      if (u < 0) { count++; return; }
+      for (const v of [1, 0]) { const t = st.slice(); t[u] = v; rec(t); }
+    })(new Array(g.N).fill(-1));
+    return count;
+  }
+
+  function rng(seed) {
+    let s = seed >>> 0 || 1;
+    return () => { s ^= s << 13; s >>>= 0; s ^= s >> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; };
+  }
+
+  function makeRegion(g, rand) {
+    const R = new Array(g.N).fill(0);
+    const sx = 1 + Math.floor(rand() * (g.W - 2)), sy = 1 + Math.floor(rand() * (g.H - 2));
+    R[sy * g.W + sx] = 1;
+    const target = Math.round(g.N * (0.42 + rand() * 0.14));
+    let size = 1, fails = 0;
+    const srcs = []; for (let i = 0; i < g.N; i++) if (g.border[i]) srcs.push(i);
+    while (size < target && fails < 400) {
+      const cand = [];
+      for (let i = 0; i < g.N; i++) {
+        if (R[i]) continue;
+        const k = g.nb[i].filter(j => R[j]).length;
+        if (k) cand.push([i, k === 1 ? 3 : k === 2 ? 1 : 0.2]);
+      }
+      if (!cand.length) break;
+      let tot = cand.reduce((s, c) => s + c[1], 0), r = rand() * tot, pick = cand[0][0];
+      for (const [i, w] of cand) { r -= w; if (r <= 0) { pick = i; break; } }
+      R[pick] = 1;
+      const rw = reach(g, srcs, i => !R[i]);
+      let hole = false;
+      for (let i = 0; i < g.N; i++) if (!R[i] && !rw[i]) { hole = true; break; }
+      if (hole) { R[pick] = 0; fails++; continue; }
+      size++;
+    }
+    return R;
+  }
+
+  // diff: 'easy' | 'normal' | 'hard'
+  function generate(W, H, diff, seed, self) {
+    const g = mkGeom(W, H, self), rand = rng(seed || (Math.random() * 4294967296));
+    const level = diff === 'hard' ? 3 : 2;
+    let best = null;
+    for (let attempt = 0; attempt < 60; attempt++) {
+      const R = makeRegion(g, rand);
+      const clues = R.map((_, i) => g.cnb[i].filter(j => R[j]).length);
+      if (!solve(g, clues, level).solved) continue;
+      const order = [...Array(g.N).keys()];
+      for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
+      const keepMin = diff === 'easy' ? Math.round(g.N * 0.42) : 0;
+      let count = g.N;
+      for (const k of order) {
+        if (count <= keepMin) break;
+        const v = clues[k]; clues[k] = null;
+        if (solve(g, clues, level).solved) count--; else clues[k] = v;
+      }
+      const res = solve(g, clues, level);
+      const cand = { W, H, clues, solution: R, diff, maxLevel: res.maxLevel, trials: res.trials, clueCount: count };
+      if (diff === 'hard') {
+        if (res.trials >= 1) return cand;
+        if (!best) best = cand;
+        continue;
+      }
+      if (diff === 'normal' && res.maxLevel < 2) { best = best || cand; continue; }
+      return cand;
+    }
+    return best;
+  }
+
+  return { mkGeom, ruleOverlap, ruleCount, ruleDiag, ruleConn, ruleTrial, propagate, nextStep, solve, countSolutions, generate };
+})();
+
+
+</script>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const board = $('board'), statusEl = $('statusIn'), statusBox = $('status');
+  let P = null, G = null, marks = [], history = [], won = false;
+  let size = 7, diff = 'normal', pen = 1, soundOn = true;
+  const START_MSG = '';
+
+  // Progress lives in three places: memory (always), this browser's localStorage (when allowed),
+  // and the viewer's own private document in the artifact's store (survives other devices and
+  // views that drop browser storage).
+  const SYNC = ['shimanuri', 'shimanuri-cleared2', 'shimanuri-prog2', 'shimanuri-sound', 'shimanuri-hint', 'shimanuri-seen', 'shimanuri-tutv'];
+  const mem = {};
+  const cloud = {
+    ref: null, timer: 0, busy: false, again: false,
+    dirty(){ if (!this.ref) return; clearTimeout(this.timer); this.timer = setTimeout(() => this.push(), 1200); },
+    async push(){
+      if (!this.ref) return;
+      if (this.busy) { this.again = true; return; }
+      this.busy = true;
+      const body = { v: 1, t: store.get('shimanuri-t') || Date.now() };
+      for (const k of SYNC) { const v = store.get(k); if (v != null) body[k.replace(/-/g, '_')] = JSON.stringify(v); }
+      try { await this.ref.set(body); }
+      catch (e) { if (!e || e.code === 'unavailable') setTimeout(() => this.dirty(), 2000 + Math.random() * 3000); }
+      this.busy = false;
+      if (this.again) { this.again = false; this.dirty(); }
+    }
+  };
+  const store = {
+    get(k){ try { const v = localStorage.getItem(k); if (v != null) return JSON.parse(v); } catch(e){} return k in mem ? mem[k] : null; },
+    raw(k, v){ mem[k] = v; try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} },
+    set(k, v){ this.raw(k, v); if (SYNC.includes(k)) { this.raw('shimanuri-t', Date.now()); cloud.dirty(); } }
+  };
+
+  // ---------- sound & haptics ----------
+  let actx = null;
+  function ensureAudio(){
+    if (!soundOn) return null;
+    try {
+      if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+      if (actx.state === 'suspended') actx.resume();
+    } catch(e){ actx = null; }
+    return actx;
+  }
+  const PENTA = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5];
+  function blip(freq, type='triangle', dur=0.09, vol=0.12, delay=0){
+    const c = ensureAudio(); if (!c) return;
+    try {
+      const t = c.currentTime + delay, o = c.createOscillator(), g = c.createGain();
+      o.type = type; o.frequency.setValueAtTime(freq, t);
+      o.frequency.exponentialRampToValueAtTime(freq * 1.25, t + dur * 0.6);
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      o.connect(g).connect(c.destination); o.start(t); o.stop(t + dur + 0.02);
+    } catch(e){}
+  }
+  function buzz(ms){ try { navigator.vibrate && navigator.vibrate(ms); } catch(e){} }
+  function soundFor(i){
+    if (marks[i] === 1) blip(PENTA[Math.min(5, landLevel(i))], 'triangle', 0.1, 0.13);
+    else if (marks[i] === 2) blip(330 + Math.random() * 40, 'sine', 0.14, 0.09);
+    else blip(220, 'sine', 0.06, 0.05);
+  }
+
+  // ---------- controls ----------
+  // only values the free-play menu offers; anything else (a 4x4 or 5x5 tutorial stage) keeps the current choice
+  function setSeg(sel, v){ if ([...sel.options].some(o => o.value === String(v))) sel.value = String(v); }
+  $('sizeSel').addEventListener('change', e => { size = +e.target.value; });
+  $('diffSel').addEventListener('change', e => { diff = e.target.value; });
+  for (const b of document.querySelectorAll('.pen')) b.addEventListener('click', () => {
+    pen = +b.dataset.pen;
+    for (const x of document.querySelectorAll('.pen')) x.setAttribute('aria-pressed', String(x === b));
+    ensureAudio(); blip(pen === 1 ? 659 : 392, 'sine', 0.08, 0.08); buzz(6);
+  });
+  $('soundBtn').onclick = () => { soundOn = !soundOn; $('soundState').textContent = soundOn ? 'オン' : 'オフ'; store.set('shimanuri-sound', soundOn); if (soundOn) blip(784); };
+
+  const diffName = { easy:'やさしい', normal:'ふつう', hard:'むずかしい' };
+
+  function newPuzzle(){
+    $('busy').classList.add('on');
+    setTimeout(() => {
+      const seed = (Math.random() * 1e9) | 0;
+      const p = Shima.generate(size, size, diff, seed, true);
+      $('busy').classList.remove('on');
+      if (!p) { say('問題を作れませんでした。もう一度お試しください。'); return; }
+      p.seed = seed; p.rule = 'self';
+      load(p, null);
+    }, 30);
+  }
+
+  function load(p, savedMarks, review){
+    V3.reset(); P = p; G = Shima.mkGeom(p.W, p.H, true);
+    marks = savedMarks || new Array(G.N).fill(0); // 0 blank, 1 land, 2 sea
+    history = []; won = false; playStart = performance.now();
+    // review: a cleared island opened from the map shows the finished board, still editable
+    build(); render(); fitBoard(); if (!review) checkWin(true);
+    if (!won) say(START_MSG);
+    $('metaL').textContent = stageLabel(p);
+    save();
+  }
+
+  function save(){
+    if (!P) return;
+    store.set('shimanuri', { P, marks });
+    if (P.stage) { prog[P.stage] = { m: marks.join('') }; store.set('shimanuri-prog2', prog); }   // edits are always kept, cleared or not
+  }
+
+  function build(){
+    board.innerHTML = '';
+    board.classList.remove('won');
+    board.style.gridTemplateColumns = `repeat(${P.W},1fr)`;
+    for (let i = 0; i < G.N; i++) {
+      const c = document.createElement('div');
+      c.className = 'cell'; c.dataset.i = i;
+      if (P.clues[i] != null) { const n = document.createElement('span'); n.className = 'n'; n.textContent = P.clues[i]; c.appendChild(n); }
+      board.appendChild(c);
+    }
+  }
+
+  function corners(i){
+    const W = P.W, x = i % W, y = (i / W) | 0, L = (dx, dy) => { const X = x + dx, Y = y + dy; return X >= 0 && Y >= 0 && X < W && Y < P.H && marks[Y * W + X] === 1; };
+    const r = (arguments[1] || Math.round(board.clientWidth / W * 0.28)) + 'px', k = (a, b) => (!L(a[0], a[1]) && !L(b[0], b[1])) ? r : '0';
+    return [k([0,-1],[-1,0]), k([0,-1],[1,0]), k([0,1],[1,0]), k([0,1],[-1,0])].join(' ');
+  }
+  function landLevel(i){ let k = 0; for (const j of G.nb[i]) if (marks[j] === 1) k++; return k; }
+
+  function render(){
+    const cells = board.children;
+    let decided = 0;
+    for (let i = 0; i < G.N; i++) {
+      const c = cells[i], m = marks[i];
+      if (m) decided++;
+      c.classList.remove('land','sea','l0','l1','l2','l3','l4','ok','over');
+      c.style.borderRadius = ''; for (const k of ['--it','--ir','--ib','--il','--rad','--cliff']) c.style.removeProperty(k);
+      if (m === 1) c.classList.add('land', 'l' + landLevel(i));
+      else if (m === 2) c.classList.add('sea');
+      const n = P.clues[i];
+      if (n != null) {
+        let b = 0, u = 0;
+        for (const j of G.cnb[i]) { if (marks[j] === 1) b++; else if (marks[j] === 0) u++; }
+        if (b > n || b + u < n) c.classList.add('over');
+        else if (b === n && u === 0) c.classList.add('ok');
+        else if (b === n && won) c.classList.add('ok');
+      }
+    }
+    drawIsland();
+    drawGuides();
+  }
+
+  // ---------- tutorial guides: cells that can be decided right now ----------
+  function drawGuides(){
+    const cells = board.children;
+    for (const c of cells) c.classList.remove('guide', 'key', 'gsrc', 'gnum');
+    if (!P || !P.allow || won) return;
+    const allow = new Set(P.allow), focus = new Set(P.allow.filter(r => r !== 'full' && r !== 'need'));
+    // reason only from what is painted correctly
+    const st = marks.map((m, i) => (m === 1 && P.solution[i] === 1) ? 1 : (m === 2 && P.solution[i] !== 1) ? 0 : -1);
+    const light = (items, srcOK) => {
+      const k = items[0]; if (!k) return;
+      const key = d => d.rule + ':' + (d.src || []).join(',');
+      for (const d of items) if (key(d) === key(k)) cells[d.i].classList.add('guide');
+      if (srcOK) for (const j of k.src || []) if (!cells[j].classList.contains('guide')) cells[j].classList.add('gsrc');
+    };
+    if (!focus.size) {
+      // stages 1-2: the counting step in focus, plainest first (a 0, or a number that fills its whole cross)
+      const r = Shima.ruleCount(G, st, P.clues, false); if (r === 'X') return;
+      const plain = d => { const c = d.src[0], n = G.cnb[c].length, v = P.clues[c]; return (v === 0 || v === 5) ? 0 : Math.min(v, n - v) + 0.5; };
+      light(r.filter(d => marks[d.i] === 0).sort((a, b) => plain(a) - plain(b)), false);
+      return;
+    }
+    // stages 3-6: counting is never lit. Once the player is close (what counting settles in one
+    // more look is taken as known), light the cells that this stage's technique decides.
+    const vs = st.slice();
+    { const r = Shima.ruleCount(G, vs, P.clues, false); if (r === 'X') return; for (const d of r) if (vs[d.i] === -1) vs[d.i] = d.v; }
+    const found = [];
+    const add = r => { if (r !== 'X') for (const d of r) if (focus.has(d.rule) && vs[d.i] === -1 && marks[d.i] === 0) found.push(d); };
+    if (allow.has('diag')) add(Shima.ruleDiag(G, vs, false));
+    if (allow.has('overlap')) add(Shima.ruleOverlap(G, vs, P.clues, false));
+    if ([...focus].some(r => ['isolated','bridge','enclosed','escape'].includes(r))) add(Shima.ruleConn(G, vs, false));
+    light(found, true);
+  }
+
+  // ---------- the island as one landform ----------
+  // Each land cell becomes a polygon: 2px margin toward non-land, flush toward land, a 2x2 notch at
+  // inner (concave) corners so the coast line runs straight, rounded outer corners. The union of
+  // those polygons is the coast. The cliff is that same coast shifted down, in one earth colour,
+  // so it shows only on south-facing coast and never breaks where cells of different heights meet.
+  let popCell = -1;
+  // generic: island of a Wn×Hn grid (mk: 1 = land) drawn at Wd px; used by the board and the map
+  function islandSVG(Wn, Hn, mk, Wd, o2 = {}){
+    const cw = Wd / Wn, M = o2.M ?? 2, CL = o2.CL ?? 5, R = o2.R ?? Math.min(7, cw * 0.18), pop = o2.pop ?? -1, uid = o2.uid || 'b';
+    const L = (x, y) => x >= 0 && y >= 0 && x < Wn && y < Hn && mk[y * Wn + x] === 1;
+    const cs = getComputedStyle(document.documentElement), col = k => cs.getPropertyValue('--l' + k).trim();
+    const f = v => v.toFixed(2);
+    let all = '', tops = '';
+    for (let i = 0; i < Wn * Hn; i++) {
+      if (mk[i] !== 1) continue;
+      const x = i % Wn, y = (i / Wn) | 0, X0 = x * cw, Y0 = y * cw, X1 = X0 + cw, Y1 = Y0 + cw;
+      const n = L(x, y - 1), s2 = L(x, y + 1), w = L(x - 1, y), e = L(x + 1, y);
+      const lv = n + s2 + w + e;
+      const o = 0.6; // flush sides overlap a hair so no seam shows between cells
+      const x0 = w ? X0 - o : X0 + M, x1 = e ? X1 + o : X1 - M, y0 = n ? Y0 - o : Y0 + M, y1 = s2 ? Y1 + o : Y1 - M - CL;
+      const p = [];
+      if (!n && !w) p.push(`M${f(x0)},${f(y0 + R)}Q${f(x0)},${f(y0)} ${f(x0 + R)},${f(y0)}`);
+      else if (n && w && !L(x - 1, y - 1)) p.push(`M${f(X0)},${f(Y0 + M)}L${f(X0 + M)},${f(Y0 + M)}L${f(X0 + M)},${f(Y0)}`);
+      else p.push(`M${f(x0)},${f(y0)}`);
+      if (!n && !e) p.push(`L${f(x1 - R)},${f(y0)}Q${f(x1)},${f(y0)} ${f(x1)},${f(y0 + R)}`);
+      else if (n && e && !L(x + 1, y - 1)) p.push(`L${f(X1 - M)},${f(Y0)}L${f(X1 - M)},${f(Y0 + M)}L${f(X1)},${f(Y0 + M)}`);
+      else p.push(`L${f(x1)},${f(y0)}`);
+      if (!s2 && !e) p.push(`L${f(x1)},${f(y1 - R)}Q${f(x1)},${f(y1)} ${f(x1 - R)},${f(y1)}`);
+      else if (s2 && e && !L(x + 1, y + 1)) p.push(`L${f(X1)},${f(Y1 - M - CL)}L${f(X1 - M)},${f(Y1 - M - CL)}L${f(X1 - M)},${f(Y1)}`);
+      else p.push(`L${f(x1)},${f(y1)}`);
+      if (!s2 && !w) p.push(`L${f(x0 + R)},${f(y1)}Q${f(x0)},${f(y1)} ${f(x0)},${f(y1 - R)}`);
+      else if (s2 && w && !L(x - 1, y + 1)) p.push(`L${f(X0 + M)},${f(Y1)}L${f(X0 + M)},${f(Y1 - M - CL)}L${f(X0)},${f(Y1 - M - CL)}`);
+      else p.push(`L${f(x0)},${f(y1)}`);
+      const d = p.join('') + 'Z';
+      all += d;
+      tops += `<path d="${d}" fill="${o2.top || col(lv)}"${i === pop ? ' class="pop"' : ''}/>`;
+    }
+    if (!all) return '';
+    const sb = Math.max(1, CL * 0.6);
+    return `<defs><filter id="isb-${uid}" x="-10%" y="-10%" width="120%" height="130%"><feGaussianBlur stdDeviation="${sb}"/></filter></defs>
+      <path d="${all}" transform="translate(${CL * 0.2},${CL + sb})" fill="rgba(13,74,92,.28)" filter="url(#isb-${uid})"/>
+      <path d="${all}" transform="translate(0,${CL})" fill="${o2.cliff || '#b98a52'}"/>${tops}`;
+  }
+  function drawIsland(){
+    const svg = $('isle'), Wd = board.clientWidth;
+    svg.setAttribute('width', Wd); svg.setAttribute('height', Wd); svg.setAttribute('viewBox', `0 0 ${Wd} ${Wd}`);
+    svg.innerHTML = islandSVG(P.W, P.H, marks, Wd, { pop: popCell });
+    popCell = -1;
+  }
+
+  function clearMarks(){ for (const c of board.children) c.classList.remove('hint','src','err'); }
+  let sayT = 0;
+  function say(html){
+    clearTimeout(sayT);
+    const base = (P && P.lesson && !won && !document.body.classList.contains('onmap')) ? lessonHTML(P) : '';
+    if (!html) html = base;
+    statusEl.innerHTML = html || '';
+    statusBox.classList.toggle('on', !!html);
+    if (html && html !== base && !/<button/.test(html)) sayT = setTimeout(() => say(''), 2800);
+  }
+
+
+
+  // ---------- fit everything on one phone screen ----------
+  function fitBoard(){
+    if (!G) return;
+    const main = document.querySelector('main.app'), cs = getComputedStyle(main);
+    const w = main.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    let others = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
+    for (const el of main.children) if (!el.classList.contains('stage')) others += el.offsetHeight + parseFloat(cs.rowGap || 14);
+    const h = window.innerHeight - others - 14;
+    const sz = Math.floor(Math.max(200, Math.min(w, h, 540)));
+    document.querySelector('.boardwrap').style.width = sz + 'px'; board.style.width = sz + 'px';
+    board.style.setProperty('--cellFont', Math.max(12, Math.round(sz / P.W * 0.46)) + 'px');
+    render();
+  }
+  window.addEventListener('resize', fitBoard);
+  if (window.visualViewport) visualViewport.addEventListener('resize', fitBoard);
+
+  // ---------- hint switch (off by default) ----------
+  let hintOn = store.get('shimanuri-hint') === true;
+  function applyHint(){ $('dock').classList.toggle('nohint', !hintOn); $('hintState').textContent = hintOn ? 'オン' : 'オフ'; }
+  $('hintToggle').onclick = () => { hintOn = !hintOn; store.set('shimanuri-hint', hintOn); applyHint(); if (!hintOn) { clearMarks(); say(''); } };
+  applyHint();
+
+
+  // ---------- the archipelago: stages ----------
+  // Six seas, ten islands each. A stage is a fixed seed, so everyone gets the same island.
+  const STAGE_DATA = {"tutorial":[{"title":"数える","W":4,"clues":[0,null,3,null,2,null,null,2,2,5,null,1,2,2,2,null],"solution":[0,0,1,1,0,1,1,0,1,1,1,0,0,1,0,0],"diff":"easy","uses":{"need":13,"full":12},"lesson":"数字は、そのマス自身と上下左右の<b>十字5マス</b>のうち、島のマスの数です。十字の島が数字に届いたら残りは海。残りを全部島にしないと届かないなら全部島です（0 なら十字はすべて海、5 ならすべて島）。","allow":["full","need"]},{"title":"島はひとつ","W":4,"clues":[0,1,2,null,null,null,null,null,null,3,null,2,2,null,2,0],"solution":[0,0,1,0,0,0,1,1,0,1,1,0,1,1,0,0],"diff":"easy","uses":{"need":11,"full":12,"isolated":2},"lesson":"島はひとつにつながります。島どうしをつなぐ道がひとつしかないなら、そこは島。どの島ともつながれないマスは海です。","allow":["full","need","isolated","bridge"]},{"title":"湖はつくらない","W":4,"clues":[2,null,2,0,null,null,null,null,2,null,null,0,1,null,2,null],"solution":[0,1,0,0,1,1,1,0,0,1,0,0,0,1,1,0],"diff":"easy","lesson":"海はすべて盤の外へ抜けます。囲まれた海（湖）は作れません。","allow":["full","need","enclosed","escape"]},{"title":"十字を重ねる","W":4,"clues":[1,null,1,null,2,3,null,null,3,null,5,2,1,null,null,null],"solution":[0,0,0,0,1,0,1,0,1,1,1,1,0,0,1,0],"diff":"easy","uses":{"full":13,"need":10,"overlap":2},"lesson":"となり合う数字の十字は重なっています。2 つの数字を比べると決まるマスがあります。","allow":["full","need","overlap"]}],"seas":{"cove":[{"W":6,"clues":[1,null,null,0,null,null,null,null,null,1,null,null,null,3,null,null,null,null,3,null,null,2,2,null,3,null,null,5,3,3,null,4,null,null,null,null],"solution":[0,0,0,0,0,0,1,1,1,0,0,0,1,0,0,0,0,0,1,1,0,1,0,0,0,1,1,1,1,1,1,1,1,1,0,1],"diff":"normal"},{"W":6,"clues":[null,0,null,null,null,1,null,3,null,null,null,0,null,null,null,3,null,1,null,null,4,null,null,null,2,null,null,1,null,1,1,null,2,null,null,0],"solution":[0,0,0,1,1,0,1,0,1,1,0,0,1,1,1,0,0,0,1,1,1,1,1,1,0,1,0,0,0,0,0,1,1,0,0,0],"diff":"normal"},{"W":6,"clues":[1,2,null,1,null,1,null,4,null,null,4,null,null,null,null,null,4,null,null,null,null,5,5,null,1,0,null,null,null,2,null,null,null,2,null,1],"solution":[0,1,0,0,0,0,0,1,1,1,1,1,1,1,1,1,1,0,1,0,1,1,1,1,0,0,0,1,1,0,0,0,0,0,1,0],"diff":"normal"},{"W":6,"clues":[null,null,1,null,3,3,null,null,0,null,null,null,null,null,1,null,null,null,3,4,null,null,4,3,3,null,null,4,5,null,null,1,null,3,null,2],"solution":[0,0,0,1,1,1,0,0,0,0,0,1,0,0,0,0,1,1,1,1,1,1,1,0,1,1,0,1,1,1,0,0,0,1,1,0],"diff":"normal"}],"inner":[{"W":7,"clues":[null,0,null,null,null,null,0,null,null,null,null,null,null,null,4,null,1,null,0,1,null,null,null,null,null,0,1,null,4,3,null,null,null,null,null,4,null,null,4,null,null,null,null,null,3,null,2,3,2],"solution":[0,0,0,0,0,0,0,1,0,0,0,0,0,0,1,1,0,0,0,0,1,1,0,0,0,0,0,1,1,1,0,1,0,0,1,1,1,1,1,1,1,1,1,1,1,0,1,0,1],"diff":"normal"},{"W":7,"clues":[null,null,2,2,null,null,null,null,null,4,3,null,2,null,1,null,5,null,null,4,2,null,null,null,5,4,5,null,null,null,3,null,null,null,null,null,2,1,null,null,3,1,null,0,null,2,null,null,1],"solution":[0,0,1,0,0,0,0,0,0,1,1,0,1,0,0,1,1,1,1,1,0,0,1,1,1,1,1,1,1,1,0,1,0,1,0,1,0,0,1,0,1,0,0,0,0,1,0,1,0],"diff":"normal"},{"W":7,"clues":[null,0,2,null,2,3,null,null,null,3,4,null,3,3,null,null,3,null,null,4,null,0,1,null,null,null,null,2,null,null,null,3,null,null,3,null,1,null,1,null,null,3,null,null,null,null,2,null,2],"solution":[0,0,0,1,0,1,1,0,0,1,1,0,1,0,0,0,1,1,1,1,1,0,0,0,0,1,0,0,0,1,1,1,1,1,1,0,0,0,0,0,1,1,0,0,0,0,1,1,0],"diff":"normal"},{"W":7,"clues":[3,null,null,null,null,4,2,null,2,null,2,null,null,null,null,null,null,4,null,null,null,1,null,4,null,2,3,null,null,1,null,2,null,null,null,null,null,null,2,3,4,null,null,null,0,null,2,null,2],"solution":[1,1,1,1,1,1,1,1,0,0,0,0,1,0,0,0,1,1,1,1,1,0,1,1,1,0,0,1,0,0,0,0,0,1,1,0,0,0,1,1,1,0,0,0,0,0,0,1,1],"diff":"normal"}],"open":[{"W":8,"clues":[3,null,4,null,4,2,null,null,null,4,null,null,3,null,null,null,null,null,3,null,2,null,null,null,3,null,4,null,null,2,null,0,null,null,null,1,null,null,null,null,3,null,3,null,2,null,0,null,3,null,null,null,null,3,1,null,null,2,null,null,2,null,null,null],"solution":[1,1,1,1,1,1,0,0,1,1,1,1,1,0,0,0,0,0,1,0,0,0,0,0,1,1,1,1,1,1,0,0,1,1,0,0,0,0,0,0,0,1,1,0,1,0,0,0,1,1,1,1,1,1,0,0,1,0,0,0,0,1,0,0],"diff":"normal"},{"W":8,"clues":[3,null,2,1,null,null,null,null,null,null,2,null,null,null,null,null,3,2,null,null,null,1,null,null,null,null,null,3,2,3,null,1,null,null,5,null,null,5,null,null,null,4,4,null,null,2,null,0,null,null,4,3,null,null,1,null,2,2,3,3,null,null,2,null],"solution":[1,1,1,0,0,0,0,0,1,0,0,0,0,0,0,0,1,0,1,1,0,0,0,0,1,0,1,0,0,1,1,0,1,1,1,1,1,1,1,0,0,1,1,0,0,1,0,0,1,1,1,1,0,0,0,0,0,1,0,1,1,1,1,0],"diff":"normal"},{"W":8,"clues":[3,null,null,null,3,null,null,2,2,3,3,null,2,null,null,2,null,null,null,4,null,4,null,null,3,null,null,null,null,2,null,null,null,null,null,4,null,null,null,null,null,null,null,null,2,1,null,1,2,4,2,null,null,null,null,0,null,null,1,null,2,null,0,null],"solution":[1,1,1,1,1,1,1,1,1,0,1,0,0,0,0,0,0,0,1,1,1,1,1,1,1,1,1,1,0,1,0,1,1,1,1,1,0,0,0,1,0,1,0,1,0,0,0,0,1,1,0,1,1,1,0,0,0,1,0,0,1,0,0,0],"diff":"normal"},{"W":8,"clues":[null,null,null,null,null,null,null,null,0,null,null,null,null,null,null,null,2,null,null,0,null,null,null,0,null,null,3,null,null,1,null,1,null,5,null,null,4,4,null,null,null,null,null,null,4,null,2,null,2,null,3,3,null,null,2,2,null,null,4,null,null,null,null,null],"solution":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,1,1,1,0,0,0,0,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,0,0,0,1,0,0,0,0,1,1,1,1,1,1,1,1,1],"diff":"normal"}],"isles":[{"W":7,"clues":[null,4,null,2,null,0,null,null,4,null,null,null,null,null,null,null,4,null,null,null,1,4,null,null,3,null,null,0,2,null,null,2,null,3,null,null,null,2,null,null,2,null,null,null,null,null,null,null,null],"solution":[1,1,1,1,0,0,0,1,1,0,0,0,0,0,1,1,1,1,1,1,0,1,1,1,0,1,0,0,1,0,1,0,1,1,0,0,0,1,0,0,1,0,0,0,0,0,0,0,0],"diff":"hard"},{"W":7,"clues":[null,null,null,1,2,null,null,null,0,null,null,3,null,null,null,null,null,3,null,2,0,0,null,4,null,null,null,null,null,null,4,null,null,null,2,1,null,null,4,4,null,null,null,null,null,4,null,null,1],"solution":[0,0,0,0,1,0,0,0,0,0,0,1,0,0,0,0,1,0,1,0,0,0,0,1,1,1,1,0,0,1,1,1,1,1,1,0,0,0,1,1,0,0,1,1,1,1,1,1,0],"diff":"hard"},{"W":7,"clues":[3,null,3,2,null,null,3,3,null,3,null,4,4,3,null,null,null,null,3,null,null,null,4,null,null,2,null,null,2,4,null,3,2,null,null,null,2,null,null,null,null,null,null,null,null,null,null,null,null],"solution":[1,1,0,1,0,1,1,1,1,1,1,1,1,1,0,1,0,1,1,0,0,1,1,0,0,0,0,0,0,1,1,1,1,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0],"diff":"hard"},{"W":7,"clues":[2,null,0,1,2,null,null,null,null,null,null,null,null,1,3,null,2,2,null,null,null,null,2,null,null,null,2,null,null,null,null,null,null,null,1,null,null,null,null,2,null,0,null,4,null,null,3,null,null],"solution":[1,0,0,0,1,0,0,1,0,0,0,1,1,0,1,0,1,0,1,0,0,1,0,1,0,1,0,0,1,0,1,1,1,1,0,1,1,1,0,0,0,0,1,1,1,1,1,1,0],"diff":"hard"}],"edge":[{"W":8,"clues":[null,null,null,3,null,null,null,null,3,2,null,4,null,4,3,3,3,null,4,null,null,null,null,null,3,null,null,null,1,null,4,null,2,3,5,null,null,null,2,2,null,null,null,null,null,null,null,null,null,0,null,null,3,3,2,null,null,null,null,null,1,2,null,null],"solution":[1,0,1,0,1,1,0,1,1,0,1,1,1,1,0,1,1,0,1,1,0,1,1,1,1,1,1,0,0,1,1,1,0,1,1,1,0,0,0,0,0,0,1,1,1,1,1,1,0,0,0,1,0,1,0,0,0,0,0,0,0,1,0,0],"diff":"hard"},{"W":8,"clues":[2,null,2,null,2,null,null,null,null,2,null,3,null,null,1,null,null,null,null,null,5,null,null,1,null,3,null,null,3,2,null,null,null,null,3,null,2,null,null,null,3,3,null,3,null,null,1,null,null,null,null,null,2,2,2,null,2,null,null,null,null,null,null,2],"solution":[1,0,1,0,1,0,0,0,1,0,1,0,1,0,0,0,1,0,1,1,1,1,1,0,1,1,1,1,1,0,0,0,0,0,1,0,0,0,0,0,1,1,1,1,1,0,0,0,1,0,1,0,0,0,1,0,1,0,1,1,1,1,1,1],"diff":"hard"},{"W":8,"clues":[1,null,null,4,null,null,null,null,3,null,null,null,null,0,null,null,3,null,null,null,1,null,null,null,null,null,4,null,2,null,null,null,null,null,null,null,4,4,3,null,4,null,null,4,null,null,null,null,3,3,3,null,null,1,2,1,null,null,null,null,null,1,null,null],"solution":[0,0,1,1,1,0,0,0,1,1,1,1,0,0,0,0,1,1,1,1,0,0,0,0,0,1,1,0,0,1,0,0,1,1,1,1,1,1,1,0,1,1,1,1,1,0,1,0,1,0,1,0,0,0,1,0,1,0,1,1,1,0,0,0],"diff":"hard"},{"W":8,"clues":[null,null,1,null,null,null,null,null,null,null,null,null,2,0,null,1,null,2,null,4,null,null,null,null,2,4,null,null,null,2,null,null,null,null,null,null,null,null,null,2,null,4,null,null,null,2,null,2,null,null,4,4,null,2,null,null,3,null,null,4,3,3,3,3],"solution":[0,0,0,1,0,0,0,0,0,0,0,1,0,0,0,0,0,1,0,1,1,0,1,1,1,1,0,1,0,0,1,0,0,1,0,1,1,1,1,1,1,1,0,1,0,1,0,0,1,1,1,1,0,0,0,1,1,1,1,1,1,1,1,1],"diff":"hard"}]}};
+  const SEAS = [
+    { name:'浅瀬',     W:4, diff:'easy',   list: STAGE_DATA.tutorial },
+    { name:'入り江',   W:6, diff:'normal', list: STAGE_DATA.seas.cove },
+    { name:'内海',     W:7, diff:'normal', list: STAGE_DATA.seas.inner },
+    { name:'外洋',     W:8, diff:'normal', list: STAGE_DATA.seas.open },
+    { name:'群島',     W:7, diff:'hard',   list: STAGE_DATA.seas.isles },
+    { name:'果ての海', W:8, diff:'hard',   list: STAGE_DATA.seas.edge }
+  ];
+  let cleared = store.get('shimanuri-cleared2') || {};   // id -> solution "0101…"
+  let prog = store.get('shimanuri-prog2') || {};         // id -> { m }
+  for (const id of Object.keys(cleared)) { const [r, k] = id.split('-').map(Number); const S = SEAS[r]; if (!S || !S.list[k] || cleared[id].length !== S.list[k].W * S.list[k].W) delete cleared[id]; }
+  for (const id of Object.keys(prog)) { const [r, k] = id.split('-').map(Number); const S = SEAS[r]; if (!S || !S.list[k] || (prog[id].m && prog[id].m.length !== S.list[k].W * S.list[k].W)) delete prog[id]; }
+  // the tutorial was rebuilt (v3): its old clears and boards no longer match
+  if (store.get('shimanuri-tutv') !== 3) { for (const o of [cleared, prog]) for (const id of Object.keys(o)) if (id.startsWith('0-')) delete o[id]; store.set('shimanuri-tutv', 3); }
+  if (store.get('shimanuri-tutv') !== 4) { for (const o of [cleared, prog]) delete o['0-2']; store.set('shimanuri-tutv', 4); }
+  store.set('shimanuri-cleared2', cleared); store.set('shimanuri-prog2', prog);
+  let justCleared = null, mapScrolled = false;
+  const sid = (r, k) => `${r}-${k}`;
+  const per = r => SEAS[r].list.length;
+  const seaCleared = r => { let n = 0; for (let k = 0; k < per(r); k++) if (cleared[sid(r, k)]) n++; return n; };
+  // one path through every island: a stage opens once every stage before it is cleared,
+  // so there is always exactly one newest stage (cleared ones stay open)
+  const allBefore = (r, k) => { for (let a = 0; a <= r; a++) for (let b = 0; b < (a === r ? k : per(a)); b++) if (!cleared[sid(a, b)]) return false; return true; };
+  const stageOpen = (r, k) => !!cleared[sid(r, k)] || allBefore(r, k);
+  const seaOpen = r => stageOpen(r, 0) || seaCleared(r) > 0;
+  function stagePuzzle(r, k){
+    const d = SEAS[r].list[k];
+    return { W: d.W, H: d.W, clues: d.clues.slice(), solution: d.solution.slice(), diff: d.diff, seed: sid(r, k), rule: 'self', stage: sid(r, k), v: 2,
+      clueCount: d.clues.filter(x => x != null).length, title: d.title, lesson: d.lesson, allow: d.allow };
+  }
+  function openStage(r, k){
+    const id = sid(r, k);
+    if (P && P.stage === id && !won) { showGame(); return; }
+    showGame();
+    const p = stagePuzzle(r, k);
+    // the board as last left; a cleared island never saved before opens finished. Either way editable.
+    let m = (prog[id] && prog[id].m) ? prog[id].m.split('').map(Number) : null;
+    if (!m && cleared[id]) m = p.solution.map(v => v === 1 ? 1 : 2);
+    load(p, m, !!cleared[id]);
+    if (p.lesson && !won) showLesson(p);
+  }
+  // tutorial: the lesson stays until the first cell is painted
+  const lessonHTML = p => `<div class="lesson"><b>${p.title}</b><span>${p.lesson}</span></div>`;
+  function showLesson(){ say(''); }
+  function stageLabel(p){
+    if (!p.stage) return `フリー　${p.W}×${p.H}　${diffName[p.diff]}`;
+    const [r, k] = p.stage.split('-').map(Number);
+    return `${SEAS[r].name}　${k + 1}${p.title ? '　' + p.title : ''}`;
+  }
+  function nextStage(){
+    if (!P || !P.stage) return null;
+    let [r, k] = P.stage.split('-').map(Number);
+    if (k + 1 < per(r)) return [r, k + 1];
+    if (r + 1 < SEAS.length && seaOpen(r + 1)) return [r + 1, 0];
+    return null;
+  }
+
+  function showGame(){ document.body.classList.remove('onmap'); requestAnimationFrame(fitBoard); }
+  function showMap(){
+    if (V3.active()) V3.reset();
+    document.body.classList.add('onmap'); say('');
+    renderMap();
+  }
+
+  // a stage thumbnail: drawn islands are the island itself, open stages are a sheet of unsurveyed paper
+  function nodeSVG(r, k, state){
+    const S = SEAS[r], Wn = S.W, D = 84, cw = D / Wn;
+    if (state === 'locked')
+      return `<svg width="${D}" height="${D}" viewBox="0 0 ${D} ${D}"><rect x="6" y="6" width="${D - 12}" height="${D - 12}" rx="10" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="1.5" stroke-dasharray="4 5"/></svg>`;
+    const id = sid(r, k);
+    // the map shows each board exactly as it is saved, cleared or not (one rule, same as the board)
+    const mk = prog[id] && prog[id].m ? prog[id].m.split('').map(Number)
+             : cleared[id] ? cleared[id].split('').map(v => v === '1' ? 1 : 2)
+             : new Array(Wn * Wn).fill(0);
+    // undecided cells are drawn as blank paper, painted ones as island or sea
+    let paper = '';
+    for (let i = 0; i < Wn * Wn; i++) {
+      if (mk[i] !== 0) continue;
+      const x = (i % Wn) * cw, y = ((i / Wn) | 0) * cw;
+      paper += `<rect x="${(x + 0.8).toFixed(1)}" y="${(y + 0.8).toFixed(1)}" width="${(cw - 1.6).toFixed(1)}" height="${(cw - 1.6).toFixed(1)}" rx="1.6" fill="var(--paper)"/>`;
+    }
+    return `<svg width="${D}" height="${D}" viewBox="0 0 ${D} ${D}">${paper}${islandSVG(Wn, Wn, mk, D, { M: 0.6, CL: 2.6, R: cw * 0.3, uid: 'n' + id })}</svg>`;
+  }
+
+  function renderMap(){
+    const box = $('mapIn'); box.innerHTML = '';
+    let total = 0; for (const k in cleared) total++;
+    $('mapCount').textContent = `描いた島 ${total}`;
+    const Wd = Math.min(480, window.innerWidth);
+    const XS = [.26, .62, .8, .52, .22, .4, .74, .6, .28, .66];
+    const STEP = 112, TOP = 20;
+    let nextEl = null, nextBlank = true, lastCleared = null;
+    SEAS.forEach((S, r) => {
+      const open = seaOpen(r);
+      const h = document.createElement('div');
+      h.className = 'sea-h' + (open ? '' : ' locked');
+      h.innerHTML = `<b>${S.name}</b><span>${r === 0 ? 'はじめての島' : S.W + '×' + S.W + '　' + diffName[S.diff]}</span><span class="cnt">${seaCleared(r)} / ${per(r)}</span>`;
+      box.appendChild(h);
+      const reg = document.createElement('div'); reg.className = 'region';
+      const n = per(r), H = TOP + n * STEP; reg.style.height = H + 'px';
+      const pts = XS.slice(0, n).map((x, k) => [x * Wd, TOP + k * STEP + 42]);
+      // the sea route through the islands: solid where sailed, dotted ahead
+      let route = `<svg class="route" width="${Wd}" height="${H}">`;
+      for (let k = 0; k + 1 < n; k++) {
+        const [x1, y1] = pts[k], [x2, y2] = pts[k + 1];
+        const sailed = !!cleared[sid(r, k)], ahead = stageOpen(r, k + 1);
+        route += `<path d="M${x1},${y1} C${x1},${(y1 + y2) / 2} ${x2},${(y1 + y2) / 2} ${x2},${y2}" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-dasharray="${sailed ? '1 7' : '1 9'}" opacity="${sailed ? .9 : ahead ? .6 : .25}"/>`;
+      }
+      reg.innerHTML = route + '</svg>';
+      for (let k = 0; k < n; k++) {
+        const id = sid(r, k), isOpen = stageOpen(r, k);
+        const state = cleared[id] ? 'cleared' : isOpen ? 'open' : 'locked';
+        const b = document.createElement('button');
+        b.className = 'node ' + state;
+        b.style.left = pts[k][0] + 'px'; b.style.top = (pts[k][1] - 42) + 'px';
+        b.setAttribute('aria-label', `${S.name} ${k + 1}${S.list[k].title ? ' ' + S.list[k].title : ''}${state === 'cleared' ? '（描いた島）' : state === 'locked' ? '（まだ行けない）' : ''}`);
+        const tick = state === 'cleared' ? '<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 6.5l2.3 2.3L9.5 3.5"/></svg>' : '';
+        b.innerHTML = nodeSVG(r, k, state) + `<span class="no">${tick}${k + 1}</span>`;
+        if (state === 'open' && !nextEl) { b.classList.add('next'); nextEl = b; nextBlank = !(prog[id] && prog[id].m && /[12]/.test(prog[id].m)); }
+        if (state === 'cleared' && !nextEl) lastCleared = b;   // the island just before the newest stage
+        if (id === justCleared) b.classList.add('pop');
+        if (state !== 'locked') b.onclick = () => { ensureAudio(); blip(659, 'sine', .08, .07); openStage(r, k); };
+        reg.appendChild(b);
+      }
+      box.appendChild(reg);
+    });
+    // the newest stage still blank: the island drawn last floats instead; otherwise the newest floats
+    const floatEl = (nextEl && nextBlank && lastCleared) ? lastCleared : nextEl;
+    if (floatEl) floatEl.classList.add('float');
+    const focus = (justCleared && box.querySelector('.node.pop')) || nextEl;
+    if (focus && (!mapScrolled || justCleared)) {
+      mapScrolled = true;
+      requestAnimationFrame(() => { const mv = $('mapView'); mv.scrollTop = focus.offsetTop + focus.parentElement.offsetTop - mv.clientHeight / 2 + 54; });
+    }
+    justCleared = null;
+  }
+  $('mapBtn').onclick = () => { ensureAudio(); blip(392, 'sine', .06, .05); showMap(); };
+  $('mapMenuBtn').onclick = () => $('menuBtn').click();
+  window.addEventListener('resize', () => { if (document.body.classList.contains('onmap')) renderMap(); });
+
+
+  // ---------- cloud save ----------
+  async function startCloud(){
+    try {
+      if (!window.claude || typeof window.claude.use !== 'function') return;
+      const [db, user] = await Promise.all([window.claude.use('db'), window.claude.use('user')]);
+      if (!db || !user) return;
+      const id = await user.id(); if (!id) return;
+      const ref = db.doc('data/users/' + id + '/save');
+      const snap = await Promise.race([ref.get(), new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 10000))]);
+      if (snap && snap.exists) applyRemote(snap.data() || {});
+      cloud.ref = ref;
+      cloud.dirty();                      // write back the merged state
+    } catch (e) { /* stay on local saving */ }
+  }
+  function applyRemote(d){
+    const val = k => { try { const x = d[k.replace(/-/g, '_')]; return typeof x === 'string' ? JSON.parse(x) : null; } catch (e) { return null; } };
+    const fits = (id, str) => { const [r, k] = id.split('-').map(Number); const S = SEAS[r]; return !!(S && S.list[k] && typeof str === 'string' && str.length === S.list[k].W * S.list[k].W); };
+    // islands drawn anywhere stay drawn
+    const rc = val('shimanuri-cleared2') || {};
+    for (const id in rc) if (!cleared[id] && fits(id, rc[id])) cleared[id] = rc[id];
+    const rp = val('shimanuri-prog2') || {};
+    for (const id in rp) if (!prog[id] && rp[id] && (rp[id].m === '' || fits(id, rp[id].m))) prog[id] = rp[id];
+    store.raw('shimanuri-cleared2', cleared); store.raw('shimanuri-prog2', prog);
+    // settings: only where this browser has none
+    for (const k of ['shimanuri-sound', 'shimanuri-hint', 'shimanuri-seen']) if (store.get(k) == null && val(k) != null) store.raw(k, val(k));
+    if (val('shimanuri-seen')) $('rulesDlg').classList.remove('on');   // already read the rules elsewhere
+    if (store.get('shimanuri-sound') === false) { soundOn = false; $('soundState').textContent = 'オフ'; }
+    hintOn = store.get('shimanuri-hint') === true; applyHint();
+    // the board in progress: the newer one wins
+    const rt = +d.t || 0, lt = store.get('shimanuri-t') || 0, rg = val('shimanuri');
+    if (rg && rt > lt) {
+      store.raw('shimanuri', rg); store.raw('shimanuri-t', rt);
+      if (document.body.classList.contains('onmap') && rg.P && rg.marks) {
+        const st = rg.P.stage ? rg.P.stage.split('-').map(Number) : null, dd = st && SEAS[st[0]] && SEAS[st[0]].list[st[1]];
+        if (!rg.P.stage || (dd && JSON.stringify(dd.clues) === JSON.stringify(rg.P.clues))) { load(rg.P, rg.marks); document.body.classList.add('onmap'); }
+      }
+    }
+    if (document.body.classList.contains('onmap')) renderMap();
+  }
+
+  // ---------- menu sheet ----------
+  const menu = $('menuDlg');
+  const openMenu = () => menu.classList.add('on'), closeMenu = () => menu.classList.remove('on');
+  $('menuBtn').onclick = openMenu; $('menuClose').onclick = closeMenu;
+  menu.addEventListener('click', e => { if (e.target === menu || e.target.closest('.mi')) closeMenu(); });
+
+  // ---------- rules dialog ----------
+  const dlg = $('rulesDlg');
+  const openRules = () => { dlg.classList.add('on'); };
+  const closeRules = () => { dlg.classList.remove('on'); store.set('shimanuri-seen', true); };
+  $('rulesBtn').onclick = openRules; $('rulesClose').onclick = closeRules; $('rulesOk').onclick = closeRules;
+  dlg.addEventListener('click', e => { if (e.target === dlg) closeRules(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && dlg.classList.contains('on')) closeRules(); });
+
+  // ---------- painting (tap & drag) ----------
+  let stroke = null;
+  function cellFromPoint(x, y){
+    const el = document.elementFromPoint(x, y);
+    const c = el && el.closest && el.closest('.cell');
+    return c && board.contains(c) ? +c.dataset.i : -1;
+  }
+  function paint(i){
+    if (i < 0 || stroke.done.has(i)) return;
+    stroke.done.add(i);
+    if (marks[i] === stroke.target) return;
+    marks[i] = stroke.target;
+    const c = board.children[i];
+    if (stroke.target === 1) popCell = i; else { c.classList.remove('pop'); void c.offsetWidth; c.classList.add('pop'); }
+    render(); soundFor(i); buzz(stroke.target ? 8 : 4);
+  }
+  board.addEventListener('pointerdown', e => {
+    if (won || !P) return;
+    const i = cellFromPoint(e.clientX, e.clientY); if (i < 0) return;
+    e.preventDefault();
+    ensureAudio();
+    clearMarks();
+    const usePen = e.button === 2 ? 2 : pen;
+    stroke = { target: marks[i] === usePen ? 0 : usePen, done: new Set(), before: marks.slice() };
+    try { board.setPointerCapture(e.pointerId); } catch(_){}
+    paint(i);
+  });
+  board.addEventListener('contextmenu', e => e.preventDefault());
+  board.addEventListener('pointermove', e => { if (stroke) paint(cellFromPoint(e.clientX, e.clientY)); });
+  function endStroke(){
+    if (!stroke) return;
+    if (stroke.before.some((v, k) => v !== marks[k])) history.push(stroke.before);
+    stroke = null; save(); checkWin();
+  }
+  board.addEventListener('pointerup', endStroke);
+  board.addEventListener('pointercancel', endStroke);
+
+
+  // ---------- in-place 2D -> 3D morph (canvas, no library) ----------
+  const V3 = (() => {
+    const cv = $('v3c'), ctx = cv.getContext('2d'), bw = document.querySelector('.boardwrap');
+    // The animation plays the same way whatever the OS 'reduce motion' setting is (by request).
+    // RM in the debug HUD only reports the setting.
+    const reduce = false, rmSetting = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+    let raf = 0, last = 0, tl = 0, dir = 1, extra = 0, spinPause = 0, D = null, onBack = null;
+    const HGT = [0.32, 0.46, 0.66, 0.9, 1.2];
+    const parse = c => { c = c.trim(); if (c[0] === '#') return [1, 3, 5].map(k => parseInt(c.slice(k, k + 2), 16)); const m = c.match(/[\d.]+/g); return m ? m.slice(0, 3).map(Number) : [0, 0, 0]; };
+    const rgb = (a, f = 1, al = 1) => `rgba(${a.map(v => Math.max(0, Math.min(255, Math.round(v * f)))).join(',')},${al})`;
+    const mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
+    const ease = x => 1 - Math.pow(1 - x, 3);
+    const easeOutBack = x => { const c1 = 1.7, c3 = c1 + 1; return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2); };
+    const c01 = x => Math.max(0, Math.min(1, x));
+    const EARTH = parse('#b98a52'), FOAM = [255, 255, 255];
+
+    function roundPoly(pts, r){
+      ctx.beginPath();
+      if (r < 0.5) { ctx.moveTo(pts[0][0], pts[0][1]); for (let k = 1; k < pts.length; k++) ctx.lineTo(pts[k][0], pts[k][1]); ctx.closePath(); return; }
+      const n = pts.length, m0 = [(pts[0][0] + pts[n - 1][0]) / 2, (pts[0][1] + pts[n - 1][1]) / 2];
+      ctx.moveTo(m0[0], m0[1]);
+      for (let k = 0; k < n; k++) { const a = pts[k], b = pts[(k + 1) % n]; ctx.arcTo(a[0], a[1], b[0], b[1], r); }
+      ctx.closePath();
+    }
+
+    function setup(){
+      const W = P.W, H = P.H, cs = getComputedStyle(document.documentElement), v = n => cs.getPropertyValue(n);
+      const cells = board.children, c0 = cells[0].getBoundingClientRect(), br = board.getBoundingClientRect();
+      const pitch = W > 1 ? cells[1].getBoundingClientRect().left - c0.left : c0.width + 2;
+      const font = getComputedStyle(cells[0]);
+      const lvl = i => G.cnb[i].filter(j => P.solution[j]).length;
+      const land = []; for (let i = 0; i < G.N; i++) if (P.solution[i]) land.push(i);
+      let cx = 0, cy = 0; land.forEach(i => { cx += i % W + .5; cy += ((i / W) | 0) + .5; }); cx /= land.length; cy /= land.length;
+      const order = land.slice().sort((a, b) => Math.hypot(a % W + .5 - cx, ((a / W) | 0) + .5 - cy) - Math.hypot(b % W + .5 - cx, ((b / W) | 0) + .5 - cy));
+      const info = [];
+      for (let i = 0; i < G.N; i++) {
+        const isL = P.solution[i] === 1, lv = isL ? lvl(i) : 0, seed = (i * 2654435761 + P.seed) >>> 0;
+        let deco = null;
+        if (isL) {
+          if (lv === 5) deco = 'pines';
+          else if (lv === 4) deco = seed % 4 === 0 ? 'house' : (seed % 4 === 1 ? 'tree' : null);
+          else if (lv === 3) deco = seed % 5 === 0 ? 'flowers' : (seed % 5 === 1 ? 'tree' : null);
+        }
+        info.push({ isL, lv, h: isL ? HGT[lv - 1] : 0, deco, seed, tint: 0.95 + (seed % 11) / 100,
+          start: marks[i], textCol: parse(getComputedStyle(cells[i]).color), delay: 0 });
+      }
+      order.forEach((i, r) => { info[i].delay = 2.6 + 1.0 * r / Math.max(1, order.length - 1); });
+      const ter = [0, 1, 2, 3, 4].map(k => parse(v('--l' + k)));
+      // stripe pattern like the board's sea cells
+      const pc = document.createElement('canvas'); pc.width = pc.height = 24; const px = pc.getContext('2d');
+      px.fillStyle = v('--sea2'); px.fillRect(0, 0, 24, 24); px.strokeStyle = v('--sea1'); px.lineWidth = 6.1;
+      for (let k = -2; k < 4; k++) { px.beginPath(); px.moveTo(k * 12 - 12, 24 + 6.9); px.lineTo(k * 12 + 12, -6.9); px.stroke(); }
+      let far = 0;
+      land.forEach(i => { const x = i % W, y = (i / W) | 0; for (const [ex, ey] of [[x, y], [x + 1, y], [x + 1, y + 1], [x, y + 1]]) far = Math.max(far, Math.hypot(ex - W / 2, ey - H / 2)); });
+      D = { W, H, info, ter, pitch, bw: br.width, bh: br.height, cellR: parseFloat(font.borderTopLeftRadius) || 6,
+        fontPx: parseFloat(font.fontSize), fontFam: font.fontFamily,
+        sea1: parse(v('--sea1')), sea2: parse(v('--sea2')), blank: parse(v('--blank')), grid: parse(v('--grid')),
+        pat: ctx.createPattern(pc, 'repeat'), boatR: far + 1.1, landCount: land.length, forest: land.filter(i => lvl(i) === 5).length, spark: [] };
+    }
+
+    function size(){
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      cv.style.width = D.bw + 'px'; cv.style.height = D.bh + 'px';
+      cv.width = Math.round(D.bw * dpr); cv.height = Math.round(D.bh * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    // timeline (seconds after the win)
+    //  0.00-0.55  the flat board holds, a shine sweeps across it
+    //  0.55-2.05  the board tips back into perspective and shows its thickness
+    //  1.75-2.85  water: board sea cells melt into the ocean, the plate sinks away
+    //  2.60-3.80  land rises cell by cell, then decorations, sparkles, slow spin
+    const easeIO = x => x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+    function draw(t){
+      const { W, H, info, ter, pitch, bw: cw, bh: ch } = D;
+      const isL = (x, y) => x >= 0 && y >= 0 && x < W && y < H && info[y * W + x].isL;
+      ctx.clearRect(0, 0, cw, ch);
+      const tp = reduce ? (dir > 0 ? 1 : 0) : easeIO(c01((t - 0.55) / 1.5));   // tilt progress
+      const m = reduce ? (dir > 0 ? 1 : 0) : ease(c01((t - 1.75) / 1.1));     // water progress
+      const A = (90 - 58 * tp) * Math.PI / 180, sA = Math.sin(A), cA = Math.cos(A);
+      const yaw = -0.4 * tp + extra, c = Math.cos(yaw), s = Math.sin(yaw);
+      const diag = Math.hypot(W + 1, H + 1), F = 2.4 * diag;
+      const sF = Math.sin(32 * Math.PI / 180), cF = Math.cos(32 * Math.PI / 180);
+      const S3 = 1.05 * Math.min(cw * 0.96 / diag, ch * 0.8 / (diag * sF + 1.3 * cF));
+      const S = pitch + (S3 - pitch) * tp, ox = cw / 2, oy = ch / 2 + 0.3 * S3 * tp;
+      const pr = (x, y, z) => {
+        const dx = x - W / 2, dy = y - H / 2, xr = dx * c - dy * s, yr = dx * s + dy * c;
+        const yv = yr * sA - z * cA, d = yr * cA + z * sA, k = F / (F - d * tp);
+        return [ox + xr * S * k, oy + yv * S * k, yr];
+      };
+      const g = (1 / pitch) * (1 - m), rr = D.cellR * (1 - m) * (1 - 0.5 * tp);
+      // ---- low-poly props (convex solids, back faces culled, flat shading) ----
+      const lightOf = (n) => { const nxr = n[0] * c - n[1] * s, nyr = n[0] * s + n[1] * c; return [nxr, nyr, n[2]]; };
+      const solid = (faces, colOf, alpha = 1) => {
+        let cx3 = 0, cy3 = 0, cz3 = 0, cnt = 0;
+        for (const f of faces) for (const q of f) { cx3 += q[0]; cy3 += q[1]; cz3 += q[2]; cnt++; }
+        cx3 /= cnt; cy3 /= cnt; cz3 /= cnt;
+        faces.forEach((f, fi) => {
+          const a = f[0], b = f[1], d = f[2];
+          const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [d[0] - a[0], d[1] - a[1], d[2] - a[2]];
+          let n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+          const fc = f.reduce((acc, q) => [acc[0] + q[0] / f.length, acc[1] + q[1] / f.length, acc[2] + q[2] / f.length], [0, 0, 0]);
+          if (n[0] * (fc[0] - cx3) + n[1] * (fc[1] - cy3) + n[2] * (fc[2] - cz3) < 0) n = n.map(k => -k);
+          const L = Math.hypot(n[0], n[1], n[2]) || 1; n = n.map(k => k / L);
+          const [nxr, nyr, nz] = lightOf(n);
+          if (nyr * cA + nz * sA <= 0.001) return;              // facing away from the camera
+          const lit = Math.max(0.45, Math.min(1.12, 0.62 + 0.3 * nz + 0.14 * nxr + 0.05 * nyr));
+          roundPoly(f.map(q => pr(q[0], q[1], q[2])), 0);
+          ctx.fillStyle = rgb(colOf(fi, n), lit, alpha); ctx.fill();
+        });
+      };
+      const rot2 = (px, py, r) => [px * Math.cos(r) - py * Math.sin(r), px * Math.sin(r) + py * Math.cos(r)];
+      // frustum / box / pyramid with a square (or rectangular) footprint, optionally turned by r
+      const frustum = (x, y, z0, z1, hx, hy, top, r, col) => {
+        const P0 = [[-hx, -hy], [hx, -hy], [hx, hy], [-hx, hy]].map(q => rot2(q[0], q[1], r));
+        const bot = P0.map(q => [x + q[0], y + q[1], z0]);
+        if (top <= 0.001) {
+          const apex = [x, y, z1];
+          solid([[bot[0], bot[1], apex], [bot[1], bot[2], apex], [bot[2], bot[3], apex], [bot[3], bot[0], apex]], () => col);
+          return;
+        }
+        const tp4 = P0.map(q => [x + q[0] * top, y + q[1] * top, z1]);
+        solid([[tp4[0], tp4[1], tp4[2], tp4[3]], [bot[0], bot[1], tp4[1], tp4[0]], [bot[1], bot[2], tp4[2], tp4[1]], [bot[2], bot[3], tp4[3], tp4[2]], [bot[3], bot[0], tp4[0], tp4[3]]], () => col);
+      };
+      const PINE = [[63, 128, 74], [52, 112, 66], [76, 140, 82]], LEAF = [[110, 170, 82], [94, 156, 74]];
+      const TRUNK = [128, 92, 60], WALL = [244, 234, 214], ROOF = [[214, 98, 72], [70, 120, 170], [220, 160, 70]];
+      const ROCK = [150, 158, 162], SNOW = [246, 248, 250];
+      const pine = (x, y, z, k, sh) => {
+        frustum(x, y, z, z + 0.1 * k, 0.04 * k, 0.04 * k, 1, 0, TRUNK);
+        frustum(x, y, z + 0.08 * k, z + 0.38 * k, 0.2 * k, 0.2 * k, 0.25, 0.4, PINE[sh % 3]);
+        frustum(x, y, z + 0.3 * k, z + 0.62 * k, 0.14 * k, 0.14 * k, 0, 0.4, PINE[(sh + 1) % 3]);
+      };
+      const tree = (x, y, z, k, sh) => {
+        frustum(x, y, z, z + 0.16 * k, 0.04 * k, 0.04 * k, 1, 0, TRUNK);
+        frustum(x, y, z + 0.13 * k, z + 0.27 * k, 0.17 * k, 0.17 * k, 1.2, 0.3, LEAF[sh % 2]);
+        frustum(x, y, z + 0.27 * k, z + 0.42 * k, 0.2 * k, 0.2 * k, 0.45, 0.3, LEAF[sh % 2]);
+      };
+      const house = (x, y, z, k, r, sh) => {
+        frustum(x, y, z, z + 0.2 * k, 0.17 * k, 0.13 * k, 1, r, WALL);
+        const e = [[-0.2, -0.16], [0.2, -0.16], [0.2, 0.16], [-0.2, 0.16]].map(q => rot2(q[0] * k, q[1] * k, r)).map(q => [x + q[0], y + q[1], z + 0.2 * k]);
+        const rg = [[-0.2, 0], [0.2, 0]].map(q => rot2(q[0] * k, q[1] * k, r)).map(q => [x + q[0], y + q[1], z + 0.36 * k]);
+        const rc = ROOF[sh % 3];
+        solid([[e[0], e[1], rg[1], rg[0]], [e[2], e[3], rg[0], rg[1]], [e[1], e[2], rg[1]], [e[3], e[0], rg[0]]], (fi) => fi < 2 ? rc : WALL);
+      };
+      const mountain = (x, y, z, k, r) => {
+        frustum(x, y, z, z + 0.72 * k, 0.4 * k, 0.4 * k, 0, r, ROCK);
+        frustum(x, y, z + 0.5 * k, z + 0.74 * k, 0.13 * k, 0.13 * k, 0, r, SNOW);
+      };
+      const dot = (x, y, z, rad, col) => { const p = pr(x, y, z); ctx.beginPath(); ctx.arc(p[0], p[1], rad, 0, Math.PI * 2); ctx.fillStyle = col; ctx.fill(); };
+      const flowers = (x, y, z, k, sh) => {
+        const pal = ['#ff8fb1', '#ffd166', '#ffffff', '#c89bff'];
+        [[-0.18, -0.12], [0.12, -0.2], [0.2, 0.14], [-0.1, 0.18], [0.0, 0.0]].forEach((q, n) => {
+          dot(x + q[0] * 1.2, y + q[1] * 1.2, z + 0.02, S * 0.034 * k, pal[(sh + n) % 4]);
+          dot(x + q[0] * 1.2, y + q[1] * 1.2, z + 0.02, S * 0.013 * k, n % 2 ? '#ffb000' : '#fff4c2');
+        });
+      };
+      const prop = (kind, x, y, z, k, sh) => {
+        const jx = ((sh >> 3) % 7 - 3) * 0.03, jy = ((sh >> 6) % 7 - 3) * 0.03;
+        if (kind === 'pines') { pine(x - 0.2 + jx, y - 0.16, z, k * 0.85, sh); pine(x + 0.2, y + 0.02 + jy, z, k * 0.7, sh + 1); pine(x - 0.06, y + 0.24, z, k * 0.62, sh + 2); }
+        else if (kind === 'tree') tree(x + jx, y + jy, z, k, sh);
+        else if (kind === 'house') house(x + jx, y + jy, z, k, (sh % 4) * Math.PI / 2 + 0.2, sh);
+        else if (kind === 'flowers') flowers(x, y, z, k, sh);
+      };
+      const boat = (x, y, z, heading, alpha) => {
+        const KB = 1.7; const pt = (px, py, pz) => { const q = rot2(px * KB, py * KB, heading); return [x + q[0], y + q[1], z + pz * KB]; };
+        const deck = [pt(0.36, 0, 0.1), pt(0.12, 0.13, 0.1), pt(-0.3, 0.12, 0.1), pt(-0.3, -0.12, 0.1), pt(0.12, -0.13, 0.1)];
+        const keel = [pt(0.28, 0, -0.02), pt(0.1, 0.06, -0.03), pt(-0.24, 0.06, -0.02), pt(-0.24, -0.06, -0.02), pt(0.1, -0.06, -0.03)];
+        const faces = [deck.slice().reverse()];
+        for (let k = 0; k < 5; k++) faces.push([deck[k], keel[k], keel[(k + 1) % 5], deck[(k + 1) % 5]]);
+        solid(faces, (fi) => fi === 0 ? [200, 154, 98] : [248, 246, 240], alpha);
+        // mast + two-sided sail
+        const mb = pt(0.04, 0, 0.1), mt = pt(0.04, 0, 0.78), be = pt(-0.26, 0, 0.16);
+        const a = pr(...mb), b = pr(...mt);
+        ctx.globalAlpha = alpha; ctx.strokeStyle = 'rgba(70,60,50,.9)'; ctx.lineWidth = Math.max(1, S * 0.025);
+        ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
+        const sn = lightOf([-Math.sin(heading), Math.cos(heading), 0]), sl = 0.82 + 0.16 * Math.abs(sn[0]);
+        roundPoly([pr(...pt(0.02, 0, 0.74)), pr(...pt(0.02, 0, 0.18)), pr(...be)], 0); ctx.fillStyle = rgb([255, 252, 246], sl, alpha); ctx.fill();
+        roundPoly([pr(...pt(0.07, 0, 0.66)), pr(...pt(0.07, 0, 0.16)), pr(...pt(0.3, 0, 0.14))], 0); ctx.fillStyle = rgb([255, 120, 90], sl, alpha); ctx.fill();
+        ctx.globalAlpha = 1;
+      };
+
+      const tile = (x, y, z, ins) => [pr(x + ins, y + ins, z), pr(x + 1 - ins, y + ins, z), pr(x + 1 - ins, y + 1 - ins, z), pr(x + ins, y + 1 - ins, z)];
+      const wave = (x, y) => m * (0.07 * Math.sin(t * 1.8 + x * 0.9 + y * 0.7) + 0.04 * Math.sin(t * 2.6 - x * 0.5 + y * 1.1));
+      // deep water behind everything
+      /* the page itself is the ocean: nothing is painted behind */
+      // the board as a physical plate: thickness appears as it tips, then it sinks under the water
+      if (m < 1) {
+        const fr = 2 / pitch, sink = -0.5 * m, z0 = sink, z1 = sink - 0.42 * tp;
+        const P4 = [[-fr, -fr], [W + fr, -fr], [W + fr, H + fr], [-fr, H + fr]];
+        ctx.globalAlpha = 1 - m;
+        [[0, -1, 0, 1], [1, 0, 1, 2], [0, 1, 2, 3], [-1, 0, 3, 0]].forEach(([nx, ny, ia, ib]) => {
+          const nyr = nx * s + ny * c; if (nyr <= 0 || tp <= 0) return;
+          const a2 = P4[ia], b2 = P4[ib], light = 0.62 + 0.12 * (nx * c - ny * s);
+          roundPoly([pr(a2[0], a2[1], z1), pr(b2[0], b2[1], z1), pr(b2[0], b2[1], z0), pr(a2[0], a2[1], z0)], 0);
+          ctx.fillStyle = rgb(D.grid, light); ctx.fill();
+        });
+        roundPoly(P4.map(q => pr(q[0], q[1], z0)), 14 * (1 - tp * 0.6)); ctx.fillStyle = rgb(D.grid); ctx.fill();
+        ctx.globalAlpha = 1;
+      }
+      // sea: outer ocean fades in, board sea cells turn into waves
+      const M = 8, sea = [];
+      for (let y = -M; y < H + M; y++) for (let x = -M; x < W + M; x++) if (!isL(x, y)) sea.push([x, y, pr(x + .5, y + .5, 0)[2]]);
+      sea.sort((a, b) => a[2] - b[2]);
+      for (const [x, y] of sea) {
+        const inside = x >= 0 && y >= 0 && x < W && y < H, z = wave(x, y), k = c01(0.5 + z * 4);
+        const coast = isL(x - 1, y) || isL(x + 1, y) || isL(x, y - 1) || isL(x, y + 1);
+        let col = mix(D.sea2, D.sea1, k); if (coast) col = mix(col, FOAM, (0.28 + 0.14 * Math.sin(t * 3 + x + y)) * m);
+        if (!inside) { if (m <= 0) continue; const dd = Math.max(-1 - x, x - W, -1 - y, y - H); ctx.globalAlpha = m * Math.max(0, 1 - dd / 2.2); roundPoly(tile(x, y, z, 0), 0); ctx.fillStyle = rgb(col, 0.85); ctx.fill(); ctx.globalAlpha = 1; continue; }
+        const st = info[y * W + x].start;
+        roundPoly(tile(x, y, z, g), rr);
+        if (st === 2) { ctx.fillStyle = D.pat; ctx.fill(); ctx.fillStyle = rgb(col, 1, m); ctx.fill(); }
+        else { ctx.fillStyle = rgb(mix(D.blank, col, m)); ctx.fill(); }
+        if (m > 0) { ctx.strokeStyle = `rgba(255,255,255,${(coast ? .35 : .12) * m})`; ctx.lineWidth = 1; ctx.stroke(); }
+        drawNum(y * W + x, pr(x + .5, y + .5, z), t, S);
+      }
+      // land prisms (plus the boat), back to front
+      const items = [];
+      for (let i = 0; i < G.N; i++) if (info[i].isL) items.push({ i, x: i % W, y: (i / W) | 0, key: pr(i % W + .5, ((i / W) | 0) + .5, 0)[2] });
+      const ang = t * 0.35 + 1, R = D.boatR, bx = W / 2 + R * Math.cos(ang), by = H / 2 + R * Math.sin(ang);
+      items.push({ boat: true, key: pr(bx, by, 0)[2] }); items.sort((a, b) => a.key - b.key);
+      const hNow = (x, y) => isL(x, y) ? (info[y * W + x].cur || 0) : 0;
+      for (const it of items) {
+        if (it.boat) { if (m < 0.6) continue; boat(bx, by, wave(bx, by), ang + Math.PI / 2, c01((m - 0.6) / 0.4)); continue; }
+        const f = info[it.i], x = it.x, y = it.y;
+        const gr = reduce ? (dir > 0 ? 1 : 0) : c01((t - f.delay) / 0.75), hcur = f.h * (gr <= 0 ? 0 : easeOutBack(gr)); f.cur = hcur;
+        const top = ter[f.lv - 1];
+        if (hcur > 0.001) {
+          const faces = [[0, -1, [x, y], [x + 1, y]], [1, 0, [x + 1, y], [x + 1, y + 1]], [0, 1, [x + 1, y + 1], [x, y + 1]], [-1, 0, [x, y + 1], [x, y]]];
+          for (const [nx, ny, a2, b2] of faces) {
+            const nyr = nx * s + ny * c; if (nyr <= 0) continue;
+            const nh = hNow(x + nx, y + ny); if (nh >= hcur) continue;
+            const nxr = nx * c - ny * s, light = 0.72 + 0.16 * nxr + 0.1 * nyr, mid = Math.max(nh, hcur - 0.14);
+            roundPoly([pr(a2[0], a2[1], nh), pr(b2[0], b2[1], nh), pr(b2[0], b2[1], mid), pr(a2[0], a2[1], mid)], 0); ctx.fillStyle = rgb(EARTH, light); ctx.fill();
+            roundPoly([pr(a2[0], a2[1], mid), pr(b2[0], b2[1], mid), pr(b2[0], b2[1], hcur), pr(a2[0], a2[1], hcur)], 0); ctx.fillStyle = rgb(top, light * 0.86); ctx.fill();
+          }
+        }
+        roundPoly(tile(x, y, hcur, g), rr); ctx.fillStyle = rgb(top, 1 + (f.tint - 1) * m); ctx.fill();
+        if (m > 0) { ctx.strokeStyle = `rgba(255,255,255,${.18 * m})`; ctx.lineWidth = 1; ctx.stroke(); }
+        drawNum(it.i, pr(x + .5, y + .5, hcur), t, S);
+        if (f.deco && gr >= 1) {
+          const sc = easeOutBack(reduce ? 1 : c01((t - f.delay - 0.75) / 0.35));
+          if (sc > 0.02) prop(f.deco, x + .5, y + .5, hcur, sc * 1.55, f.seed);
+        }
+      }
+      // a shine sweeps across the flat board at the very start
+      if (!reduce && t < 0.75 && dir > 0) {
+        const u = c01(t / 0.7), gx = -cw * 0.6 + u * cw * 2.2;
+        const gr2 = ctx.createLinearGradient(gx - 60, 0, gx + 60, ch * 0.4);
+        gr2.addColorStop(0, 'rgba(255,255,255,0)'); gr2.addColorStop(0.5, 'rgba(255,255,255,0.45)'); gr2.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.fillStyle = gr2; ctx.fillRect(0, 0, cw, ch);
+      }
+      // sparkles once the island is up
+      const done = 4.1;
+      if (!reduce && dir > 0 && t > done && !D.spark.length) {
+        const ls = []; for (let i = 0; i < G.N; i++) if (info[i].isL) ls.push(i);
+        for (let k = 0; k < 26; k++) { const i = ls[k % ls.length]; D.spark.push({ x: i % W + Math.random(), y: ((i / W) | 0) + Math.random(), t0: t + Math.random() * 0.5, life: 1 + Math.random() * 0.8 }); }
+      }
+      for (const sp of D.spark) {
+        const u = (t - sp.t0) / sp.life; if (u < 0 || u > 1) continue;
+        const p = pr(sp.x, sp.y, 1.3 + u * 1.6); ctx.globalAlpha = 1 - u; ctx.fillStyle = u < .5 ? '#ffe07a' : '#ffffff';
+        ctx.beginPath(); ctx.arc(p[0], p[1], S * 0.07 * (1 - u * .5), 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    function drawNum(i, p, t, S){
+      const n = P.clues[i]; if (n == null) return;
+      const a = reduce ? 0 : 1 - c01((t - 2.3) / 0.7); if (a <= 0) return;
+      ctx.globalAlpha = a; ctx.fillStyle = rgb(D.info[i].textCol);
+      ctx.font = `900 ${D.fontPx * S / D.pitch}px ${D.fontFam}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(String(n), p[0], p[1] + 1); ctx.globalAlpha = 1;
+    }
+
+    // The timeline follows the wall clock, not the number of frames drawn, so a throttled or
+    // stalled requestAnimationFrame (embedded viewers, battery savers) still reaches every stage.
+    let wall0 = 0, backFrom = 0, ticker = 0, frames = 0, fpsT = 0, fps = 0, hud = false;
+    function now(){ return performance.now(); }
+    function frame(ts){
+      if (raf) cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(frame);
+      tick(ts || now());
+    }
+    function tick(ts){
+      const dt = Math.min(0.1, (ts - (last || ts)) / 1000); last = ts;
+      frames++; if (ts - fpsT > 1000) { fps = Math.round(frames * 1000 / (ts - fpsT || 1)); frames = 0; fpsT = ts; }
+      if (dir > 0) {
+        tl = (ts - wall0) / 1000;
+        if (tl > 4.2 && !reduce) { if (spinPause > 0) spinPause -= dt; else extra += dt * 0.22; }
+      } else {
+        tl = backFrom - (ts - wall0) / 1000 * 2.2; extra *= Math.pow(0.02, dt);
+        if (tl <= 0 || reduce) { tl = 0; draw(0); stop(); bw.classList.remove('is3d'); cv.classList.remove('on'); if (onBack) onBack(); return; }
+      }
+      draw(tl);
+      if (hud) {
+        ctx.font = '11px ui-monospace,monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+        ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillRect(6, 6, 190, 18);
+        ctx.fillStyle = '#fff'; ctx.fillText(`t=${tl.toFixed(2)}s fps=${fps} ${rmSetting ? 'RM:on' : 'RM:off'} ${dir > 0 ? '▶' : '◀'}`, 10, 9);
+      }
+    }
+    function run(){
+      stop(); last = 0; frames = 0; fpsT = now();
+      raf = requestAnimationFrame(frame);
+      // watchdog: if requestAnimationFrame is paused or heavily throttled, keep the animation going
+      ticker = setInterval(() => { if (now() - last > 120) tick(now()); }, 50);
+    }
+    function stop(){ cancelAnimationFrame(raf); raf = 0; last = 0; clearInterval(ticker); ticker = 0; }
+    function start(){
+      setup(); size(); tl = 0; dir = 1; extra = 0; spinPause = 0;
+      draw(0); cv.classList.add('on'); bw.classList.add('is3d');
+      wall0 = now(); run();
+      return { land: D.landCount, forest: D.forest };
+    }
+    function back(cb){
+      if (!D) return; onBack = cb; dir = -1; D.spark = [];
+      backFrom = Math.min(tl, 4.4); wall0 = now(); run();
+    }
+    function setHud(v){ hud = v; }
+    function reset(){ stop(); cv.classList.remove('on'); bw.classList.remove('is3d'); D = null; }
+    let drag = null;
+    cv.addEventListener('pointerdown', e => { drag = { x: e.clientX, e0: extra }; try { cv.setPointerCapture(e.pointerId); } catch(_){} cv.style.cursor = 'grabbing'; });
+    cv.addEventListener('pointermove', e => { if (!drag || dir < 0) return; extra = drag.e0 + (e.clientX - drag.x) * 0.012; spinPause = 2.5; });
+    const up = () => { drag = null; cv.style.cursor = 'grab'; };
+    cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+    window.addEventListener('resize', () => { if (D && cv.classList.contains('on')) { const r = board.getBoundingClientRect(); D.bw = r.width; D.bh = r.height; size(); } });
+    return { start, back, reset, setHud, active: () => cv.classList.contains('on') };
+  })();
+  let playStart = performance.now();
+  function fmtTime(ms){ const s = Math.round(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; }
+
+  // ---------- win ----------
+  function checkWin(silent){
+    // every cell has to be painted: island as island, and sea as sea
+    for (let i = 0; i < G.N; i++) if (marks[i] !== (P.solution[i] === 1 ? 1 : 2)) return;
+    won = true; clearMarks();
+    if (P.stage && !cleared[P.stage]) { cleared[P.stage] = P.solution.map(v => v === 1 ? 1 : 0).join(''); store.set('shimanuri-cleared2', cleared); justCleared = P.stage; save(); }
+    board.classList.add('won');
+    render();
+    const r = Shima.solve(G, P.clues, P.diff === 'hard' ? 3 : 2);
+    const used = r.trials ? `数え上げ・連結・湖なし＋仮定 ${r.trials} 回` : '数え上げ・斜め禁止・連結・湖なし（仮定なし）';
+    const playTime = silent ? '-' : fmtTime(performance.now() - playStart);
+    const winP = P;
+    const showWin = (st) => {
+      if (P !== winP) return;
+      say(`<div class="row"><span><b>島ができました</b></span><span><button class="btn" id="toggle3d">${V3.active() ? '盤面に戻す' : '3Dで見る'}</button> <button class="btn primary" id="next3d">${P.stage ? '次へ' : '次の島'}</button></span></div>
+`);
+      $('next3d').onclick = () => { if (!P.stage) return newPuzzle(); showMap(); };
+      $('toggle3d').onclick = () => {
+        if (V3.active()) V3.back(() => showWin(st));
+        else { const s2 = V3.start(); showWin(s2); }
+      };
+    };
+    const landN = P.solution.filter(x => x === 1).length;
+    const forestN = P.solution.filter((x, i) => x === 1 && G.cnb[i].every(j => P.solution[j] === 1)).length;
+    if (silent) showWin({ land: landN, forest: forestN });
+    else {
+      // start only once the board is really on screen. IntersectionObserver also sees the
+      // scrolling of a parent page when this page is embedded (e.g. inside an app's viewer).
+      const wr = document.querySelector('.boardwrap');
+      let started = false;
+      const myP = P;
+      const go = () => { if (started || P !== myP || !won || document.body.classList.contains('onmap')) return; started = true; if (V3.active()) return; try { io && io.disconnect(); } catch(_){} const s3 = V3.start(); showWin(s3); };
+      let io = null;
+      try { wr.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch(_) { try { wr.scrollIntoView(); } catch(__){} }
+      if ('IntersectionObserver' in window) {
+        io = new IntersectionObserver(es => { if (es.some(e => e.intersectionRatio >= 0.6)) setTimeout(go, 250); }, { threshold: [0, 0.6, 1] });
+        io.observe(wr);
+      } else setTimeout(go, 400);
+      setTimeout(go, 3000); // fallback
+      showWin({ land: landN, forest: forestN });
+    }
+  }
+
+
+  // ---------- tools ----------
+  $('undoBtn').onclick = () => { if (!history.length || won) return; marks = history.pop(); clearMarks(); render(); save(); blip(300, 'sine', 0.07, 0.06); };
+  $('resetBtn').onclick = () => { if (!P || won) return; history.push(marks.slice()); marks = new Array(G.N).fill(0); clearMarks(); render(); save(); say('最初からやり直します。'); };
+  $('newBtn').onclick = () => { showGame(); newPuzzle(); };
+  // DEBUG (temporary): fill in the solution and trigger the win
+  $('debugSolve').onclick = () => {
+    if (!P || won) return;
+    history.push(marks.slice());
+    V3.setHud(true);
+    marks = P.solution.map(v => v === 1 ? 1 : 2);
+    clearMarks(); render(); save(); checkWin();
+  };
+
+  function wrongCells(){
+    const w = [];
+    for (let i = 0; i < G.N; i++) {
+      if (marks[i] === 1 && P.solution[i] !== 1) w.push(i);
+      if (marks[i] === 2 && P.solution[i] === 1) w.push(i);
+    }
+    return w;
+  }
+
+  $('checkBtn').onclick = () => {
+    if (won || !P) return; clearMarks();
+    const w = wrongCells();
+    if (!w.length) { say('ここまでの塗りに誤りはありません。'); blip(880, 'sine', 0.1, 0.08); return; }
+    for (const i of w) board.children[i].classList.add('err');
+    say(`誤りが <b>${w.length}</b> マスあります（赤枠）。`); buzz(30);
+  };
+
+  const ruleText = (s) => {
+    const n = s.src && s.src.length === 1 ? P.clues[s.src[0]] : null;
+    const col = s.v ? '島' : '海';
+    switch (s.rule) {
+      case 'full': return `<b>数え上げ</b>：数字 ${n} の十字にはすでに島が ${n} マスあります。残りは<b>${col}</b>。`;
+      case 'need': return `<b>数え上げ</b>：数字 ${n} の十字の未確定マスを全部島にして、やっと ${n} に届きます。このマスは<b>${col}</b>。`;
+      case 'overlap': return `<b>重なり</b>：数字 ${P.clues[s.src[0]]} と ${P.clues[s.src[1]]} の十字は一部が重なっています（枠のマス）。重なり部分に入る島の数を絞り込むと、このマスは<b>${col}</b>。`;
+      case 'diag': return `<b>斜め禁止</b>：ここが逆だと2×2が市松模様になり、片方の海が湖になってしまいます。このマスは<b>${col}</b>。`;
+      case 'isolated': return `<b>連結</b>：このマスは、海を通らずには今の島とつながれません。島はひとつなので<b>${col}</b>。`;
+      case 'bridge': return `<b>連結</b>：ここを海にすると島が2つに分かれてしまいます。このマスは<b>${col}</b>。`;
+      case 'enclosed': return `<b>湖なし</b>：このマスからは、島を通らずに外周まで抜けられません。海だと湖になるので<b>${col}</b>。`;
+      case 'escape': return `<b>湖なし</b>：ここを島にすると、海が閉じ込められて湖になります。このマスは<b>${col}</b>。`;
+      case 'trial': return `<b>仮定</b>：仮にここを${s.tried ? '島' : '海'}にして規則を進めると矛盾が出ます。このマスは<b>${col}</b>。`;
+    }
+    return '';
+  };
+
+  let pendingHint = null;
+  $('hintBtn').onclick = () => {
+    if (won || !P) return; clearMarks();
+    const w = wrongCells();
+    if (w.length) {
+      for (const i of w) board.children[i].classList.add('err');
+      say(`先に直したいマスがあります。誤りが <b>${w.length}</b> マス（赤枠）。`); return;
+    }
+    const st = marks.map(m => m === 1 ? 1 : m === 2 ? 0 : -1);
+    const s = Shima.nextStep(G, st, P.clues, 3);
+    if (!s || s.contra) { say('次の一手を見つけられませんでした。'); return; }
+    board.children[s.i].classList.add('hint');
+    for (const k of (s.src || [])) if (k !== s.i) board.children[k].classList.add('src');
+    pendingHint = s; blip(1046, 'sine', 0.12, 0.07);
+    say(`<div class="hintrow"><div>${ruleText(s)}</div><button class="btn" id="applyHint">${s.v ? '島' : '海'}にする</button></div>`);
+    $('applyHint').onclick = () => {
+      if (!pendingHint) return;
+      history.push(marks.slice());
+      const i = pendingHint.i;
+      marks[i] = pendingHint.v ? 1 : 2;
+      pendingHint = null; clearMarks();
+      popCell = i;
+      render(); soundFor(i); save(); checkWin();
+      if (!won) say('塗りました。続けましょう。');
+    };
+  };
+
+  // ---------- rule example (5x5, verified unique) ----------
+  (function example(){
+    const W = 5;
+    const clues = [3,null,2,null,null,null,null,null,2,null,null,null,null,null,0,null,3,0,null,null,null,null,null,null,null];
+    const sol = [1,1,0,0,0,1,1,1,1,0,1,1,0,0,0,1,0,0,0,0,1,1,0,0,0];
+    const q = $('exQ'), a = $('exA');
+    for (let i = 0; i < W * W; i++) {
+      const d1 = document.createElement('div'), d2 = document.createElement('div');
+      if (clues[i] != null) { d1.textContent = clues[i]; d2.textContent = clues[i]; }
+      d2.className = sol[i] ? 'k' : 's';
+      q.appendChild(d1); a.appendChild(d2);
+    }
+  })();
+
+  // ---------- start ----------
+  setTimeout(() => { if (!store.get('shimanuri-seen')) openRules(); }, 300);
+  const sv = store.get('shimanuri-sound'); if (sv === false) { soundOn = false; $('soundState').textContent = 'オフ'; }
+  let saved = store.get('shimanuri');
+  if (saved && saved.P && saved.P.stage && saved.P.v !== 2) delete saved.P.stage;
+  if (saved && saved.P && saved.P.stage) { const [r, k] = saved.P.stage.split('-').map(Number); const d = SEAS[r] && SEAS[r].list[k];
+    if (!d || JSON.stringify(d.clues) !== JSON.stringify(saved.P.clues)) saved = null; }
+  if (saved && saved.P && saved.marks && saved.P.seed != null && saved.P.rule === 'self') {
+    if (!saved.P.stage) { size = saved.P.W; diff = saved.P.diff; }   // a stage board never changes the free-play settings
+    setSeg($('sizeSel'), size); setSeg($('diffSel'), diff);
+    load(saved.P, saved.marks);
+  } else { setSeg($('sizeSel'), size); setSeg($('diffSel'), diff); }
+  showMap();
+  startCloud();
+})();
+</script>
+</body>
+</html>

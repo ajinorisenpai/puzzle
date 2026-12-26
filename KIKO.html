@@ -1,0 +1,2140 @@
+<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>KIKO 12 — 自動機械ジェネレーター</title>
+<style>
+:root{--bg:#111316;--ink:#eef0f3;--pane:#1a1c20;--line:#33373e;--muted:#a9afb8;--green:#c2fa71;--field:#101215;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;font:13px/1.55 "Yu Gothic UI",Meiryo,sans-serif;background:var(--bg);color:var(--ink);height:100dvh;display:grid;grid-template-rows:54px 1fr;overflow:hidden}
+button,input,select{font:inherit;color:inherit;accent-color:var(--green)}button,select{cursor:pointer}button{border:1px solid transparent;border-radius:6px;display:inline-flex;align-items:center;justify-content:center;gap:7px;background:none;white-space:nowrap;padding:0 10px;height:34px}button:hover{background:#30343b;color:white}button:disabled{opacity:.33;pointer-events:none}button:active{transform:translateY(1px)}button:focus-visible,input:focus-visible,select:focus-visible{outline:1px solid var(--green);outline-offset:2px}button.outline{border-color:#42464d;background:#22252a}button.outline:hover{background:#33373d}button.hot{color:#1c2b0c;background:var(--green);font-weight:700}button.hot:hover{background:#d8ff9f}button.square{padding:0;width:32px;flex:none}svg{width:17px;height:17px;flex:none}input,select{border:1px solid #383d43;background:var(--field);border-radius:6px;padding:7px 9px;min-width:0;max-width:100%}select{width:100%}input[type=range]{display:block;cursor:pointer;width:100%;height:16px;margin:5px 0 0;padding:0;border:none;outline:none;background:none;appearance:none}input[type=range]::-webkit-slider-runnable-track{background:linear-gradient(90deg,var(--green) var(--pos),#3f444b var(--pos));height:3px;border-radius:3px}input[type=range]::-webkit-slider-thumb{appearance:none;background:var(--green);border:2px solid #1a1c20;box-shadow:0 0 0 1px #b6e77a;border-radius:10px;width:12px;height:12px;margin-top:-4.5px}input[type=range]:focus-visible{outline:1px solid #868f9c}small,.muted{font-size:12px;color:var(--muted)}
+.mono,output,big,.brand,input[type=number],kbd{font:13px Consolas,"Courier New",monospace;font-variant-numeric:tabular-nums}kbd{border:1px solid #50545b;padding:2px 5px;border-radius:4px;color:#ced3dc}header,.row,.between,nav,.transport,.title{display:flex;align-items:center;gap:8px}.between{justify-content:space-between}.spacer{flex:1}header{padding:0 18px;gap:9px;border-bottom:1px solid var(--line);background:#181b1f}.brand{display:flex;align-items:center;gap:10px;font-size:24px;font-weight:bold;letter-spacing:1px;color:white}.brand svg{width:27px;height:27px}.brand span{font-size:11px;color:var(--green);font-weight:400;margin-left:-5px;margin-top:6px}.sep{width:1px;height:19px;margin:0 8px;background:#41454c}header .desc{font-weight:600;color:#d1d6de}.top{color:#cbd0d6}
+main{display:grid;grid-template-rows:auto minmax(0,1fr);min-height:0;min-width:0}
+aside,.seedrow,#themes{display:flex;align-items:center}
+aside{background:var(--pane);gap:10px;padding:11px 18px;border-bottom:1px solid var(--line);justify-content:space-between}
+.seedrow{gap:6px}.seedrow label{color:var(--muted);white-space:nowrap;margin-right:3px}
+#seed{width:133px;height:36px;font-size:17px;letter-spacing:.04em}#seed::-webkit-inner-spin-button{display:none}
+#generate{height:36px;margin-left:6px}#variants{height:36px}
+h2,p{margin:0}h2{font-size:16px}
+.micro{font:11px Consolas;letter-spacing:.1em;color:#9099a4}#fav.lit{color:var(--green)}#fav.lit svg{fill:currentColor}output{color:var(--green);font-size:13px}
+#themes{gap:6px}#themes button{padding:0 10px;height:33px;gap:8px;font-size:12px;border-color:#373c44}
+#themes .on{border-color:var(--green);background:#283222;color:var(--green)}.sw{width:19px;height:13px;border:1px solid #787d82;border-radius:2px}
+#restore{color:var(--muted)}#scene{display:grid;grid-template-rows:44px 1fr 62px;min-width:0;min-height:0}
+nav,.transport{background:#16191d;gap:5px;padding:0 16px;color:#d2d7df}nav{border-bottom:1px solid var(--line)}.lamp{background:var(--green);height:7px;width:7px;border-radius:50%;margin-right:4px}.lamp.off{background:#84929e}#scale{min-width:32px;text-align:center;color:var(--ink)}#stage{position:relative;overflow:hidden;touch-action:none;background:radial-gradient(#282b30 .8px,transparent 1px) 0 0/16px 16px,#101215}#canvas{position:absolute;image-rendering:pixelated;box-shadow:0 7px 25px #0007;outline:1px solid #41454b;outline-offset:3px}
+.transport{border-top:1px solid var(--line);gap:10px}#play{width:38px;height:38px}#scrub{margin:0;flex:1}#total{color:#c2cad5}#speed{width:73px;padding:5px 4px}#props{display:none}body.full main{grid-template-columns:minmax(0,1fr)}body.full aside{display:none}body.full #scene{position:fixed;inset:0;z-index:10}
+dialog{border:1px solid #484e56;border-radius:13px;color:var(--ink);background:#1a1d22;box-shadow:0 28px 80px #0007;width:min(435px,94vw);max-height:94dvh;padding:20px}dialog::backdrop{background:#030509cd}dialog p{color:#bdc4cc;line-height:1.85;margin:13px 0}dialog b{color:white}dialog h2{font-size:18px}dialog progress{width:100%;margin-top:12px}.end{justify-content:flex-end;margin-top:17px}.large{width:min(1250px,96vw)}#cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(365px,100%),1fr));gap:16px}.card{padding:6px;border:1px solid var(--line);border-radius:8px;background:#121519;min-width:0}.card:hover{border-color:#818d98}.pick{padding:0;width:100%;height:auto;display:block}.pick img{display:block;width:100%;height:auto;image-rendering:pixelated}.card .between{padding:8px 5px 1px}.card .square{height:25px}#msg{position:fixed;bottom:84px;left:50%;transform:translateX(-50%);padding:9px 16px;background:#282e35;border-radius:6px;z-index:13;pointer-events:none;box-shadow:0 0 15px #05060845}.hide,[hidden]{display:none!important}
+@media(max-height:800px){body{grid-template-rows:48px 1fr}aside{padding-block:6px}#scene{grid-template-rows:40px 1fr 54px}}
+@media(max-width:1100px){.desc,.hideS{display:none}header{gap:4px;padding:0 10px}nav,.transport,aside{padding-inline:8px;gap:4px}#themes button{padding:0 5px;gap:5px}.seedrow{gap:3px}}
+@media(max-width:950px){.seedrow label{display:none}#themes button{font-size:0;gap:0;padding:0 7px}#seed{width:124px}}
+@media(max-width:850px){body{grid-template-rows:50px 1fr}header{z-index:5}.top span,.hideM,header .sep{display:none}#scene{grid-template-rows:41px 1fr 53px}body.full #scene{grid-template-rows:42px 1fr 54px}#cards{grid-template-columns:1fr 1fr}}
+@media(max-width:735px){
+ body{min-height:430px;overflow:auto}aside{flex-direction:column;gap:8px;padding:9px}.seedrow{justify-content:center;flex-wrap:wrap;gap:5px}.seedrow label{display:inline}
+ #themes button{font-size:12px;gap:5px;padding:0 8px;height:29px}
+ #seed{height:33px}#generate,#variants{height:34px}#generate{margin-left:0}
+}
+@media(max-width:570px){.brand{font-size:18px;gap:5px}.brand span,.tiny{display:none}.brand svg{width:20px}header{padding:0 7px;gap:3px}header button{padding:0 6px}.transport button.square{width:23px}.transport output{font-size:11px}#speed{width:55px;padding:4px 0}nav{font-size:12px}nav button.square{width:25px}#play{width:31px;height:31px}#cards{grid-template-columns:1fr}
+ #scene{grid-template-rows:42px 1fr 50px}
+ .seedrow{display:grid;width:100%;grid-template-columns:auto 1fr auto auto auto;gap:6px}
+ .seedrow label{display:none}#prev{grid-column:1}#seed{grid-column:2;width:100%}
+ #generate{grid-column:1/3}#variants{grid-column:3/6}
+ #themes{width:100%;display:grid;grid-template-columns:repeat(5,1fr)}#themes button{padding:0 1px;gap:3px;font-size:11px}.sw{width:12px;height:11px}
+}
+#route,#track{min-width:56px;height:28px;font-size:12px;padding:0 9px;margin:0 6px;border:1px solid #424952}
+#route{margin:0;padding:0 6px;min-width:48px}
+#route[aria-pressed=true]{color:#73edce;background:#17332d;border-color:#3c846b}
+@media(max-width:1050px){nav .micro,nav .hideM{display:none}}
+@media(max-width:420px){nav .lamp{display:none}}
+#track[aria-pressed=true]{color:#ff995e;border-color:#995a39;background:#35251e}
+@media(max-width:830px){#counts,nav .sep{display:none}#track{margin:0 2px;min-width:50px;padding:0 5px}}
+#atlas{color:var(--green);border-color:#49553f;background:#232c1e}
+#atlas:hover{background:#35452a}
+#book{padding:0;width:min(1300px,97vw);height:min(826px,95dvh);max-width:100vw;max-height:100dvh;overflow:hidden;background:#15181c}
+#book[open]{display:grid;grid-template-rows:60px minmax(0,1fr)}
+.bkTop,.bkBar,.bkTransport,.bkEnd,#bkAsk{display:flex;align-items:center;gap:10px}
+.bkTop{padding:0 16px 0 22px;background:#1c1f24;border-bottom:1px solid var(--line)}
+.bkTop .row svg{width:21px;height:21px;color:var(--green)}.bkNum{margin-left:6px;padding:1px 8px;border-radius:12px;background:#333840;color:#cbd0d6;font-size:11px}
+#bkStatus{color:var(--green)}
+.bkLayout{display:grid;grid-template-columns:232px minmax(0,1fr) 314px;min-height:0}
+.bkSide,.bkEdit,.bkMain{min-width:0;overflow:auto;scrollbar-width:thin;scrollbar-color:#484d56 transparent}
+.bkSide,.bkEdit{background:#1b1e23}
+.bkSide{border-right:1px solid var(--line);padding:0 8px 12px}
+.bkCategory,.bkTag{font-size:11px;letter-spacing:.12em}
+.bkCategory{color:#b5bbc5;padding:17px 10px 7px}
+#bkIndex button{width:100%;justify-content:flex-start;padding:5px 8px;height:51px;gap:10px;color:#e5e7eb;font-size:12px;position:relative}
+#bkIndex button[aria-pressed=true]{background:#2b3624;color:var(--green);border-color:#657e4c}
+#bkIndex canvas{width:56px;height:36px;border-radius:3px;image-rendering:pixelated}
+#bkIndex small{margin-left:auto;font:11px Consolas,monospace}
+#bkIndex .bkChanged:before{content:'';position:absolute;left:4px;top:5px;width:7px;height:7px;border-radius:50%;background:var(--green)}
+#bkJump{display:none}
+.bkMain{padding:23px 24px 18px;display:grid;grid-template-rows:auto auto minmax(215px,1fr) auto auto}
+.bkTag{color:var(--green);margin-bottom:4px}#bkName{font-size:24px;letter-spacing:.03em}
+#bkPlace{font-size:12px;color:#c7cdd5}
+.bkBar{margin:15px 0 10px}
+.bkSwitch{display:flex;align-items:center;background:#0e1013;border:1px solid var(--line);border-radius:7px;padding:3px;gap:2px}
+.bkSwitch button{flex:1;height:27px;font-size:12px;color:var(--muted);padding:0 12px;border-radius:4px}
+.bkSwitch button[aria-pressed=true]{background:#343a40;color:white}
+#bkView{min-height:0;position:relative;display:grid;place-items:center;background:radial-gradient(#2a2d32 .7px,transparent .85px) 0 0/14px 14px,#0d0f12;overflow:hidden;border:1px solid #32373e;border-radius:8px 8px 0 0}
+#bkCanvas{position:absolute;image-rendering:pixelated;outline:1px solid #494e56}
+#bkBox{position:absolute;outline:2px solid var(--green);border:1px solid black;box-shadow:0 0 0 3px #101215;pointer-events:none}
+#bkScale{position:absolute;right:6px;bottom:6px;font:11px Consolas,monospace;color:#d3d8dc;background:#24282e;padding:2px 6px;border-radius:3px}
+.bkTransport{background:#20242a;border:1px solid var(--line);border-top:0;border-radius:0 0 8px 8px;padding:10px;gap:3px}
+#bkPlay{background:var(--green);color:#15210c}#bkSpeed{width:68px;height:31px;font-size:12px;padding:2px}
+#bkRange{margin:0 11px;flex:1;min-width:38px}#bkFrame{margin-right:7px;white-space:nowrap}
+.bkInfo{padding:18px 0 0}#bkCues{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+#bkCues button{gap:10px;height:31px;border-color:#3c424a;font-size:12px}
+#bkCues button[aria-pressed=true],#bkInks button[aria-pressed=true],#bkCompare[aria-pressed=true]{border-color:#93b965;color:var(--green);background:#25311f}
+#bkCues small{font:11px Consolas,monospace}
+#bkAbout{margin:12px 0 0;min-height:48px;color:#c8ced5}
+.bkEdit{border-left:1px solid var(--line);padding:20px}
+.bkEdit h2{font-size:16px}.bkEdit .row{gap:4px}
+.bkLabel{margin:19px 0 8px;color:#dce1e7;font-weight:600}
+.bkGrid{height:165px;background:#101215;border:1px solid #353b42;border-radius:7px;display:grid;place-items:center}
+#bkPixels{cursor:crosshair;touch-action:none;image-rendering:pixelated}
+#bkInks{margin-top:10px;flex-wrap:wrap}#bkInks button,.bkTools button{font-size:12px;padding:0 6px;gap:5px;height:31px}
+#bkInks i{width:13px;height:13px;border:1px solid #818792;border-radius:2px}
+.bkHint{display:block;margin:9px 0 14px}
+.bkTools button{flex:1}
+.bkEnd{margin:20px 0 12px;border-top:1px solid #373c42;padding-top:18px;justify-content:space-between;gap:3px}
+.bkEnd button{font-size:12px;padding:0 7px}
+#bkAsk{position:absolute;inset:0;background:#101215f5;justify-content:center;flex-direction:column;gap:20px;font-size:16px;z-index:2}
+#bkAsk button{font-size:13px}
+@media(max-width:1100px){.bkLayout{grid-template-columns:200px minmax(0,1fr) 282px}.bkMain,.bkEdit{padding:14px}.bkSide{padding-inline:5px}#bkIndex button{gap:6px;padding-inline:5px}#bkIndex canvas{width:42px;height:27px}}
+@media(max-width:930px){#book{width:100vw;height:100dvh;border:none;border-radius:0}.bkSide{display:none}.bkLayout{grid-template-columns:minmax(0,1fr) 286px;grid-template-rows:48px minmax(0,1fr)}#bkJump{display:block;grid-column:1/-1;width:calc(100% - 24px);margin:10px 12px 0}.bkMain{padding-top:11px}.bkEdit{margin-top:8px}}
+@media(max-width:700px){
+ #book[open]{grid-template-rows:50px minmax(0,1fr)}.bkLayout{display:block;overflow:auto}.bkMain,.bkEdit{overflow:visible;padding:12px}
+ .bkTop{padding:0 9px;gap:4px}.bkTop h2{font-size:16px}#bkStatus,.bkNum{display:none}#bkApply{font-size:12px}
+ #bkName{font-size:19px}.bkMain{grid-template-rows:auto auto clamp(175px,30dvh,310px) auto auto}.bkBar{margin:6px 0}
+ .bkTransport{padding:6px 3px;gap:1px}.bkTransport button.square{width:27px;height:30px}
+ #bkRange{margin:0 6px}#bkSpeed{width:56px}#bkFrame{font-size:11px;margin-right:5px}
+ #bkCues{gap:4px}#bkCues button{padding:0 5px;gap:4px;font-size:11px}#bkCues small{font-size:10px}
+ .bkInfo{padding-top:10px}#bkAbout{font-size:12px;min-height:0;margin-top:7px}.bkEdit{margin:0;padding:10px 14px 20px}.bkLabel{margin:10px 0 6px}
+ .bkSwitch button{padding:0 7px}.bkGrid{height:148px}.bkIntro .row{gap:2px}
+}
+@media(max-width:420px){#atlas{padding:0 4px;gap:3px}header .square{width:25px}#bkSource{font-size:11px}}
+@media(max-width:360px){#atlas svg{display:none}.brand{letter-spacing:0}header button{padding-inline:4px}}
+
+#bkPins{position:absolute;inset:0;pointer-events:none}
+#bkPins i{position:absolute;outline:2px solid #c2fa71;box-shadow:0 0 0 3px #16220a}
+#bkPin{font-size:12px;height:30px;margin-right:auto;padding:0 9px}
+#bkPin[aria-pressed=true]{color:var(--green);border-color:#93b965;background:#25311f}
+@media(max-width:470px),(min-width:701px) and (max-width:815px){.bkBar{flex-wrap:wrap;gap:4px}.bkBar #bkSource{font-size:10px}#bkPin{padding:0 5px;font-size:11px}}
+@media(max-width:360px){.bkBar #bkSource{width:100%;text-align:right}}
+
+.bkCheck{display:flex;gap:10px;align-items:center;border-top:1px solid var(--line);margin-top:14px;padding:13px 0 5px}
+#bkCheck{font-size:12px;padding:0 9px}#bkResult{line-height:1.6;font-size:11px}
+@media(max-height:780px) and (min-width:701px){.bkEdit{padding-block:10px}.bkLabel{margin:12px 0 6px}.bkGrid{height:146px}.bkEnd{margin:10px 0;padding-top:10px}.bkMain{padding-block:12px}.bkBar{margin:6px 0}.bkInfo{padding-top:9px}#bkAbout{margin-top:6px}.bkCheck{margin-top:9px;padding-top:8px}}
+
+
+</style></head><body>
+<header><div class="brand"><svg viewBox="0 0 24 24" fill="#c2fa71"><path d="M1 2h5v8h4V6h4V2h8v5h-5v4h-4v2h4v4h5v5h-8v-4h-4v-4H6v8H1z"/></svg>KIKO<span>12</span></div><div class="sep hideS"></div><span class="desc">自動機械ジェネレーター</span>
+<div class="spacer"></div><button class="outline" id="atlas" data-i="book" title="機構図鑑 (B)">図鑑</button><button id="how" class="square top" data-i="help" title="使い方"></button><button id="stars" class="top" data-i="star" title="お気に入り"><span>お気に入り</span></button><div class="sep"></div><button id="loadFile" class="top" data-i="open" title="設定を開く"><span>開く</span></button><button id="saveFile" class="top" data-i="save" title="生成設定を保存"><span>設定を保存</span></button><button id="export" class="hot" data-i="down">GIF<span class="tiny">書き出し</span></button></header>
+<main>
+<aside aria-label="生成と配色">
+<div class="seedrow"><label for="seed">シード</label>
+<button id="prev" class="square" data-i="prev" title="前の設定"></button>
+<input type="number" min="0" max="999999999" id="seed" aria-label="生成シード">
+<button id="next" class="square" data-i="next" title="次の設定"></button>
+<button id="fav" class="outline square" data-i="star" title="この設定をお気に入りに追加"></button>
+<button id="restore" class="square" title="初期設定に戻す" data-i="reset"></button>
+<button class="hot" data-i="dice" id="generate">新しく生成</button>
+<button class="outline" data-i="gallery" id="variants">6 案を比較</button></div>
+<div id="themes" role="group" aria-label="配色"></div></aside>
+<div id="scene">
+<nav><i class="lamp"></i><span class="mono muted" id="counts"></span><div class="spacer"></div><button id="route" title="全経路を表示 (R)" aria-pressed="false">経路</button><button id="track" title="合体区間の矩形を追跡 (T)　画面上の矩形をクリックして選択" aria-pressed="false">追跡</button><span class="micro hideM">384 × 216　/　20 FPS</span><div class="sep hideM"></div><button id="minus" class="square" title="縮小" data-i="minus"></button><output id="scale"></output><button id="plus" class="square" title="拡大" data-i="plus"></button><button id="fit" class="square" data-i="fit" title="全体を整数倍で表示"></button><button id="full" class="square" data-i="full" title="プレビューを広げる (F)"></button></nav>
+<div id="stage"><canvas id="canvas" aria-label="生成した機械のピクセルアニメーション"></canvas></div>
+<div class="transport"><button id="reset" data-i="reset" class="square tiny" title="先頭に戻る"></button><button id="back" data-i="back" class="square" title="1コマ戻る"></button><button id="play" class="hot square" title="再生 / 停止"></button><button id="ahead" class="square" data-i="ahead" title="1コマ進む"></button><output id="time"></output><input id="scrub" type="range" min="0" step="1" value="0" aria-label="再生位置"><output id="total"></output><div class="sep tiny"></div><output id="frame" class="hideS muted"></output><select aria-label="プレビュー速度" id="speed"><option value=".25">0.25×</option><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select></div>
+</div></main>
+<dialog id="book" aria-label="機構図鑑"></dialog><dialog id="dlg"></dialog><input hidden type="file" accept=".json,application/json" id="file"><div id="msg" hidden></div>
+<script>
+'use strict';
+const W=384,H=216,round=Math.round,floor=Math.floor,abs=Math.abs,lo=Math.min,hi=Math.max;
+const clamp=(n,a=0,b=1)=>lo(hi(n,a),b),mod=(x,n)=>((x%n)+n)%n,mix=(a,b,u)=>round(a+(b-a)*u);
+function ease(a,b,t){let x=clamp((t-a)/(b-a));return x*x*(3-2*x)}
+function rng(seed){let v=seed|0;return (a=0,b=1)=>{v=(v+0x6D2B79F5)|0;let n=v;n=Math.imul(n^(n>>>15),n|1);n^=n+Math.imul(n^(n>>>7),n|61);return a+floor(((n^(n>>>14))>>>0)/4294967296*(b-a+1))}}
+const themes=[['050d13','e6f4f2','769aac','65efcd','ffb264'],['000000','ffffff','ffffff','ffffff','ffffff'],['08130e','cdf4af','6fb583','8ccc83','ebffd3'],['180e0a','ffd282','b5773a','ffaf46','fff1cb'],['ffffff','000000','000000','000000','000000']];
+const lut=themes.map(p=>Array.from({length:16},(_,i)=>{let c=parseInt(p[i]||p[1],16);return (0xff000000|((c&255)<<16)|(c&65280)|(c>>16))>>>0}));
+let buf=new Uint8Array(W*H);
+function dot(x,y,c=1){if(x>=0&&y>=0&&x<W&&y<H)buf[x+y*W]=c}
+function rect(x,y,w,h,c=1){
+ const l=hi(0,x),r=lo(W,x+w);if(l>=r)return;
+ for(let j=hi(0,y);j<lo(H,y+h);j++)buf.fill(c,j*W+l,j*W+r)
+}
+function edge(x,y,w,h,c=1){if(w<1||h<1)return;rect(x,y,w,1,c);rect(x,y+h-1,w,1,c);rect(x,y,1,h,c);rect(x+w-1,y,1,h,c)}
+function line(x,y,X,Y,c=1,d=1){
+ let n=hi(abs(X-x),abs(Y-y),1);
+ for(let i=0;i<=n;i+=d)dot(round(x+(X-x)*i/n),round(y+(Y-y)*i/n),c)
+}
+function dash(x,y,w,d=3,c=1){for(let i=0;i<w;i+=d)dot(x+i,y,c)}
+function vert(x,y,h,d=3,c=1){for(let i=0;i<h;i+=d)dot(x,y+i,c)}
+function teeth(x,y,w,h,d=3,c=1){for(let i=0;i<w;i+=d)rect(x+i,y,1,h,c)}
+function ring(x,y,r,c=1){for(let i=0;i<r*7;i++)dot(x+round(r*Math.cos(i*6.283/(7*r))),y+round(r*Math.sin(i*6.283/(7*r))),c)}
+function cargo(x,y,z=6,c=4){
+ rect(x,y,z,z,0);edge(x,y,z,z,c)
+}
+function pad(x,y,w,h){rect(x-1,y-1,w+2,h+2,0);edge(x,y,w,h,2);dot(x+1,y+1);dot(x+w-2,y+h-2)}
+function cog(x,y,r,f){
+ ring(x,y,r-2,2);ring(x,y,r,1);edge(x-1,y-1,3,3);
+ for(let j=0;j<8;j++){
+ let a=(j+f)*Math.PI/4,dx=Math.cos(a),dy=Math.sin(a);
+ if(j%2===0)line(x,y,x+round(dx*(r-2)),y+round(dy*(r-2)));
+ rect(x+round(dx*(r+1))-1,y+round(dy*(r+1))-1,2,2,2)
+ }
+}
+// Recursively partition the housing. Wiring, bus bars and control panels
+// are carved away later wherever the generated transport paths need clearance.
+function housing(S,R){
+
+ function tile(x,y,w,h,depth){
+  if(w<3||h<3)return;
+  let tall=h>w*1.12;
+  if(depth<7&&(w>R(21,43)||h>R(20,40))){
+   if(tall&&h>22||w<=22){
+    let m=R(9,h-9);tile(x,y,w,m,depth+1);tile(x,y+m+1,w,h-m-1,depth+1)
+   }else{
+    let m=R(9,w-9);tile(x,y,m,h,depth+1);tile(x+m+1,y,w-m-1,h,depth+1)
+   }return
+  }
+  let z=R(0,15),cx=x+(w>>1),cy=y+(h>>1),B=x+w-1,A=y+h-1;
+  if(R(0,99)>=74){if(R())line(x,y,tall?x:B,tall?A:y,2,2);return}
+  if(w>=15&&h>=15&&z<4){
+    let r=lo(11,(lo(w,h)-5)>>1);
+    let m=z===0?'rotor':z===1?'led':z===2?'bars':'matrix';
+    if(w<18||h<18)m='led';
+    let ww=m==='rotor'?r*2+5:w-4,hh=m==='rotor'?r*2+5:h-4;
+    pad(x+2,y+2,ww,hh);
+    S.dec.push({x:x+2,y:y+2,w:ww,h:hh,m,b:R(0,70),speed:R(1,4)});
+    teeth(x+3,y,ww-5,2,3);teeth(x+3,y+hh+2,ww-5,2,3);
+    if(x+ww+4<B)tile(x+ww+5,y,w-ww-5,h,depth+1);
+    if(y+hh+4<A)tile(x,y+hh+5,ww,h-hh-5,depth+1)
+  }else if(z===4||z===5){
+    let stride=R(2,4);
+    if(w>=12&&h>=12&&(x+y)%7<4)S.dec.push({x,y,w,h,m:'reel',speed:1+(x%3),b:1+(y%70)});
+    if(tall){for(let i=0;i<w;i+=stride){rect(x+i,y+2,1,h-4,2);dot(x+i,y);dot(x+i,A)}rect(x,y+R(2,h-2),w,1)}
+    else{for(let j=0;j<h;j+=stride){rect(x+1,y+j,w-2,1,2);dot(x-1,y+j);dot(B+1,y+j)}rect(cx,y,1,h)}
+  }else if(z===6||z===7){
+    let n=R(2,4);
+    for(let j=0;j<n;j++){
+     let u=x+2*j,v=y+2*j;
+     rect(u,v,w-2*j,1,2);rect(u,v,1,h-2*j,2)
+    }
+    if(w>=11&&h>=11){edge(B-5,A-5,6,6,2);edge(B-3,A-3,3,3);dash(x+7,A,w-13,2)}
+  }else if(z===8||z===9){
+    edge(x,y,w,h,2);if(R())edge(x+2,y+2,w-4,h-4,2);
+    if(tall)for(let j=y+4;j<A-3;j+=4)rect(x+3,j,w-6,2,1);
+    else for(let i=x+4;i<B-3;i+=4)rect(i,y+3,2,h-6,1)
+  }else if(z===10){
+    for(let j=y;j<=A;j+=2)dash(x+(j>>1)%2,j,w-1,2,2);
+    if(w>12&&h>10){pad(cx-4,cy-3,9,7);edge(cx-2,cy-1,5,3)}
+  }else{
+    let k=R(2,4);
+    for(let i=0;i<k;i++){
+      let u=x+2*i,v=y+2*i,l=w-4*i,h0=h-4*i;
+      if(l<3||h0<3)break;
+      rect(u,v,l,1,2);rect(u+l-1,v,1,h0-1,2);rect(u,v+h0-1,l,1,2);
+      if(i%2)rect(u,v,1,h0);else vert(u,v,h0,2,2)
+    }
+    if(w>14&&h>14){pad(cx-4,cy-4,9,9);edge(cx-2,cy-2,5,5,1);dot(cx,cy)}
+  }
+ }
+ {
+  for(let x=0;x<W;){let w=lo(W-x,R(48,104));for(let y=0;y<H;){let h=lo(H-y,R(38,78));tile(x,y,w,h,0);y+=h+1}x+=w+1}
+  for(let i=0;i<108;i++){
+   let x=R(0,W-3),y=R(0,H-3),w=R(10,42),h=R(6,28);
+   rect(x-1,y-1,w+2,3,0);rect(x-1,y,3,h,0);rect(x,y,w,1,2);rect(x,y,1,h,2);
+   if(i%2){dash(x,y+2,w,3);vert(x+2,y+2,h,3)}
+   if(i%3===0){rect(x-3,y-3,7,7,0);edge(x-2,y-2,5,5,1);dot(x,y)}
+  }
+ }
+}
+function widget(o,v,S){
+ let {x,y,w,h,m,speed,b}=o,u=mod(v*speed*[1,2,-1][mode(S,m)]+b/71,1),f=floor(u*32),cx=x+(w>>1),cy=y+(h>>1);
+ if(m==='reel'){
+  let q=round((.5+.5*Math.cos(u*Math.PI*2))*(w-7));
+  rect(x+q,y,7,h,0);rect(x+q+1,y,1,h,2);rect(x+q+5,y,1,h,2);
+  for(let j=y+1;j<y+h;j+=3)rect(x+q+2,j,3,1,3)
+ }
+ if(m==='rotor')cog(cx,cy,(w-5)>>1,u*4);
+ if(m==='led'){
+  for(let j=y+3;j<y+h-2;j+=3)for(let i=x+3;i<x+w-2;i+=3)if(mod(i+j+f,8)<4)dot(i,j,3)
+ }
+ if(m==='bars'){
+  for(let i=0;i<w-6;i+=3){let a=round((h-7)*(.5+.45*Math.cos(i*.46+6.283*u)));rect(x+i+3,y+h-3-a,1,a,3);dot(x+i+3,y+h-5-a)}
+ }
+ if(m==='matrix'){
+  let r=lo((w-5)>>1,(h-5)>>1);
+  if(u<.52){for(let i=r;i>0;i-=3)if(i>r*u)edge(cx-i,cy-i,i*2+1,i*2+1,3)}
+  else for(let j=3;j<h-2;j+=2)dash(x+3,y+j,w-6,2,2);
+ }
+ stamp(S,m,cx-2,cy-2)
+}
+
+
+// A tile is stored in machine coordinates. 0 clears a pixel and 1..3
+// are the existing inks. The unmodified machine keeps its procedural drawing.
+const parts={};
+function part(k,name,group,about,label,rows,control,choices,seed=1029){
+ const pattern=rows.split('/');
+ parts[k]={k,name,group,about,label,w:pattern[0].length,h:pattern.length,p:pattern.join(''),control,choices:choices.split(' '),seed}
+}
+const single='単体搬送',pairGroup='合体搬送',aux='補助機構';
+part('gondola','ゴンドラ','上下搬送','滑車が斜めのケーブルをたどり、水平なかごで矩形を山の向こうへ渡します。空の台車は上側を戻ります。','滑車のケース','11111111/10333301/10333301/11111111','中央のレール','浅い谷 水平 深い谷');
+part('launch','発射台','上下搬送','荷を受けた台が少し沈み、一気に押し上げます。矩形は台から離れて減速し、頂点で開いた受け爪に着きます。','打ち上げ板','33333333/01111110','出口を越える高さ','3px 1px 5px');
+part('spring','反発バネ','上下搬送','出口を通り過ぎて落ちた矩形が、二本のバネを押し縮めます。反発で出口より高く跳び、左右の爪に着地します。','バネの受け皿','33333333/01111110','跳ね返り','標準 弱い 強い');
+part('belt','コンベア',single,'ベルトの歯と矩形が同じ速さで進みます。進行方向に沿って、歯の断面が繰り返し並びます。','ベルトの歯','200/020','歯の間隔','自動 6px 12px');
+part('push','ピストン',single,'接触から2コマで最高速に達し、押し棒が戻る間に矩形が惰性で滑って減速します。ヘッドが戻るまでの時間を調整できます。','シリンダーの側板','101/101/101/101/101/101','引き戻し','標準 速い 瞬時');
+part('feed','送り台',single,'次の機構が受け取れる頃合いに合わせて、矩形を直線上で送ります。下の目盛りが移動量の目安です。','下部の目盛り','2020/0000/2222','上部の目盛り','3px 2px 5px');
+part('queue','整列レール',single,'隣と1ドットの隙間を保った列を一斉に送ります。先頭だけが列から離れ、次の区間へ進みます。','レールの支脚','100/100/100','支脚の間隔','7px 5px 3px');
+part('fall','落下ゲート',single,'左右の爪が開き、矩形が加速して落ちます。30ドット以上の落下では受け台が沈んで押し戻します。「なし」では固定床になります。','ゲートの支柱','020/020/020','着地の跳ね','自動 なし 1px');
+part('lift','リフト',single,'矩形の底を受けて持ち上げます。長い縦坑では複数の台が間を空けて上昇します。','昇降台','333333/222222','ガイドの目盛り','2px 3px 5px');
+part('crane','クレーン',single,'上段まで引き上げて横に渡し、反対側で降ろします。上を戻る空の台車にも同じ意匠が入ります。','走行台車','1111111111/1000000001/1003333001/1000000001/1111111111','上部レールの目盛り','2px 3px 5px',4);
+part('rack','集積槽',single,'中央から上下へ順に押し出します。押し棒が退き、下の段が空くと端の一個が落ちます。各段の移動量は拍ごとに変わります。','側面のガイド','111/101/101/101/101/111','押し棒','2本 1本 3本');
+part('merge','合体プレス',pairGroup,'先頭が止まり、追いついた後続と接する瞬間に上型が閉じます。二個の外周が一つの長方形になります。','合体用の上型','111111111111111111/102002002002002001/102002002002002001/111111111111111111','上型の戻り','標準 速い ゆっくり');
+part('kick','押し出し爪',pairGroup,'床下の爪がせり上がり、合体した矩形を後ろから押します。次の矩形が着く前に床下へ戻ります。','押し出し爪の先端','33/33/33/33','収納動作','標準 速い 遅め');
+part('wide','幅広コンベア',pairGroup,'合体した矩形の底面を支えながら運びます。送り爪の間隔を変えてもプレスへの到着時刻は変わりません。','ベルトの送り爪','033/200','爪の間隔','13px 6px 12px');
+part('jack','中間昇降台',pairGroup,'押し出されてきた長方形を一段高いコンベアへ渡します。台の幅を保ったまま補強部を変更できます。','台の中央部','3333333333/2222222222/0001111000','縦レールの刻み','3px 2px 5px',1);
+part('drop','幅広落下路',pairGroup,'長方形が左右のガイドの間を落下します。姿勢を変えずに着地し、送り台が受け取ります。','ガイドの刻み','2/2/0','着地の跳ね','自動 なし 1px',1);
+part('transfer','幅広送り台',pairGroup,'着地後に長方形を最初の金型の下へ送ります。短い区間でも加工の直前に位置を合わせます。','床下ローラー','222/222','ローラー間隔','6px 4px 8px',1);
+part('die','加工プレス',pairGroup,'矩形が真下に届くと上型が下死点に達します。各プレスの動作は、隣の金型までの距離に合わせてずれます。','金型の打面','10101010101010/10101010101010/10101010101010','上型の上昇幅','標準 中 小');
+part('elevator','返送リフト',pairGroup,'加工後の長方形を分解台まで持ち上げます。分解の前に二枚の受け台が底面を引き継ぎます。','台の中央部','3333333333/2222222222/0001111000','縦レールの刻み','3px 2px 5px');
+part('split','分解台',pairGroup,'二枚の受け台が左右に離れ、中央の仕切りがせり上がります。先頭から順に同じ出口へ戻ります。','左右の固定具','1111/1001/1111','仕切りの高さ','6px 4px 2px');
+part('cell','往復シリンダー',aux,'搬送路の外で動く補助ピストンです。隣のピストンと位相をずらして、機械の周期に合わせて往復します。','往復ヘッド','2222222/2000002/2222222','往復の速さ','標準 2倍 3倍');
+for(const [k,name,about,seed] of [
+ ['rotor','回転歯車','外周の歯と中心の軸が一緒に回転します。',1],
+ ['reel','スライダー','二本のガイドに挟まれた目盛りが左右に往復します。',0],
+ ['led','表示灯','点灯するドットの位置をずらし、斜めの流れを作ります。',1029],
+ ['bars','レベル計','隣り合う棒が時間差で伸び縮みします。',1029],
+ ['matrix','表示パネル','同心の四角とドットの格子を交互に表示します。',0]
+])part(k,name,aux,about+' 中央に固定のマークを描き足せます。','中央マーク','00000/00000/00000/00000/00000','駆動','標準 2倍 逆転',seed);
+function cleanParts(input){
+ const edits={};
+ for(const [k,d] of Object.entries(parts)){
+  const a=input?.[k];if(!a)continue;
+  const v=Number.isInteger(a.v)&&a.v>=0&&a.v<d.choices.length?a.v:0;
+  const p=typeof a.p==='string'&&a.p.length===d.p.length&&/^[0-3]+$/.test(a.p)?a.p:d.p;
+  if(v||p!==d.p)edits[k]={v,p}
+ }
+ return Object.keys(edits).length?edits:null
+}
+function mode(s,k){return s.edits?.[k]?.v||0}
+function stamp(s,k,x,y,dir=1){
+ const pattern=s.edits?.[k]?.p,d=parts[k];
+ if(s.inspect===k){
+  const left=dir>0?x:x-d.w+1;
+  s.pins.push({x:s.flip?W-left-d.w:left,y,w:d.w,h:d.h})
+ }
+ if(!pattern||pattern===d.p)return;
+ for(let i=0;i<pattern.length;i++){
+  if(pattern[i]===d.p[i])continue;
+  const X=x+dir*(i%d.w),Y=y+floor(i/d.w);
+  // Keep new material on the stationary gate out of adjacent cargo lanes.
+  if(k==='fall'&&pattern[i]!=='0'&&s.clear[X+W*Y])continue;
+  dot(X,Y,+pattern[i])
+ }
+}
+function rebound(bounce,v){
+ return v&&bounce?bounce.map(h=>v===1?0:lo(1,h)):bounce
+}
+
+// A single seed controls the whole machine. Palette changes only affect display.
+function generate({seed,theme,edits=null},inspect=null){
+ const R=rng(seed),S={seed,theme,edits,inspect,pins:[],frames:156,beats:6,kind:R(0,3),flip:!!R(),dec:[],legs:[],units:[]};
+ function chain(pts){
+  if(S.legs.length)throw Error('Only one cycle is allowed');
+  for(let j=0;j<pts.length;j++){
+   let [x,y,type,n=1,extra=0]=pts[j],[X,Y]=pts[(j+1)%pts.length];
+   if(type==='run')type=abs(X-x)>65&&R()?'belt':R()?'feed':'push';
+   if(x===X)type=Y<y?'lift':'fall';
+   if(type==='belt')n=hi(1,round(abs(X-x)/R(30,52)*90/100));
+   S.legs.push({x,y,X,Y,type,n,extra,id:j,circuit:1,phase:0})
+  }
+ }
+ // Insert the tool centres directly into the return conveyor.
+ function presses(start,end,top){
+  let right=start-19,count=clamp(floor((right-end-18)/32)+1,1,5);
+  const pitch=lo(38,floor((right-end-18)/hi(count-1,1)));
+  let points=[];
+  for(let i=0;i<count;i++)points.push([right-i*pitch,B,i===count-1?'belt':'stamp',1,top]);
+  return points
+ }
+ const boxes=(x,y,w,h,k)=>S.units.push({x,y,w,h,k,offset:R(0,99),n:R(2,4)});
+ const L=R(9,17),B=R(195,200),T=R(7,12),rt=R(354,368);
+ if(S.kind===0){
+  let a=R(74,93),b=hi(L+16,R(28,39)),c=b+7*R(6,9),d=hi(c+26,R(116,136)),e=R(182,193),j=R(208,219),l=R(106,113),o=j+R(27,53),f=R(65,75),g=f+7*R(7,8),u=R(32,40),m=R(131,141),n=R(161,170),p=R(162,179),q=hi(o+23,R(281,310)),r=R(129,139),h=R(10,16);
+  let box={k:'tank',x:j,y:h,w:R(103,114),h:l-h,exit:o,port:f,cols:R(9,11),seed:R(0,99)};
+  S.units.push(box);
+  let k=rt-18;
+  chain([[L,T,'belt'],[a,T],[a,u,'push',R(1,2)],[b,u],[b,f,'queue'],[c,f],[c,g,'push',2],[d,g],[d,f,'crane',1,R(31,46)],[e,f,'feed'],[j+1,f,'inside'],[o,l],[o,m,'belt'],[p,m],[p,n,'belt'],[q,n],[q,r,'push'],[k,r],[k,T,'feed'],[rt,T],[rt,B,'belt'],...presses(p,L,g+15),[L,B]]);
+  if(d-c>=43)boxes(c+10,51,d-c-20,g-59,'scanner');
+  boxes(q+12,r+17,k-q-21,B-r-26,'switch');
+ }else if(S.kind===1){
+  let a=R(128,145),b=R(218,247),c=R(288,322),d=R(82,111),e=R(135,158),h=R(235,274),u=R(44,54),v=R(84,92),w=R(117,124),z=R(154,161);
+  chain([[L,T,'belt'],[a,T],[a,u,'feed'],[a+16,u,'crane',1,u-16],[b,u,'run'],[c,u],[c,T,'push'],[rt,T],[rt,v,'belt'],[e,v,'queue'],[d,v],[d,u,'push'],[L+23,u],[L+23,w,'belt'],[h,w,'feed'],[rt,w],[rt,z,'belt'],[h,z,'queue'],[e,z],[e,B,'belt'],...presses(e,L,w+15),[L,B]]);
+  boxes(e+12,z+12,rt-e-25,B-z-15,'switch');
+  boxes(b+11,6,c-b-20,u-17,'scanner');
+ }else if(S.kind===2){
+  let cut=R(166,207),t=R(43,53),u=R(110,121),y=R(140,150),p=R(76,88);
+  let j=cut+11,o=j+R(26,50),exit=u+2,k=rt-25;
+  S.units.push({k:'tank',x:j,y:T+2,w:k-j-9,h:exit-T-2,port:t,exit:o,cols:R(10,12)});
+  let xx=R(113,145),xx2=R(237,272),bot=y+R(17,22);
+  chain([[L,T,'belt'],[cut-26,T],[cut-26,t,'belt'],[p,t,'queue'],[L+25,t],[L+25,u,'push'],[p,u,'crane',1,u-t-26],[cut-26,u,'feed'],[cut-5,u],[cut-5,t,'feed'],[j,t,'inside'],[o,exit],[o,y,'run'],[k,y],[k,T,'push'],[rt,T],[rt,B,'belt'],[xx2,B],[xx2,bot,'belt'],[xx,bot],[xx,B,'belt'],...presses(xx,L,u+18),[L,B]]);
+  boxes(xx2+16,y+10,rt-xx2-28,B-y-21,'switch');
+ }else{
+  // Connected bays share bridges, with a single return run underneath.
+  const bays=R(3,4),width=floor((rt-L)/bays),pts=[];
+  let y=T;
+  for(let i=0;i<bays;i++){
+   let x=L+i*width,edge=i===bays-1?rt:x+width-R(17,22);
+   let low=R(132,154),ledge=R(55,72),step=R(92,116),x1=x+R(15,17),x2=edge-R(15,17);
+   if(!i){edge=x+width-15;x1=x+25;x2=edge-15}
+   if(R()&&(i<bays-1||pts.some(q=>q[2]==='crane'))){
+    pts.push([x,y,'belt'],[x2,y],[x2,ledge,'queue'],[x1,ledge],[x1,step,'push'],[edge,step]);
+   }else{
+    pts.push([x,y,'feed'],[x1,y],[x1,low,'push'],[x1+14,low,'crane',1,R(38,64)],[edge,low]);
+
+   }
+   if(i<bays-1){
+    // Step up inside this bay before crossing to the next one.
+    if(pts.at(-2)[2]==='crane'){
+     pts[pts.length-1][0]=x2;
+     pts.push([x2,low+18,'feed'],[edge,low+18])
+    }
+    y=R(10,26);pts.push([edge,y,'feed'])
+   }
+  }
+  pts.push([rt,B,'belt'],[L,B]);chain(pts)
+ }
+ S.circuits=1;
+ S.units=S.units.filter(o=>o.w>=12&&o.h>=12);
+ buf.fill(0);housing(S,rng(seed*157+63));S.back=buf.slice();
+ plan(S);S.fixedPins=S.pins.length;return S
+}
+
+// Six transfers close one 156-frame loop. Every displacement is an integer.
+// One short power stroke, then a decreasing sequence of coasting speeds.
+function impulse(d,T,variant,dir){
+ if(d<=18){
+  const slide=[0,2,7,11,13,14];for(let i=15;i<=d;i++)slide.push(i);
+  return {n:1,ticks:slide.length-1,slide,start:11,release:2}
+ }
+ const peak=lo(15,hi(5,round(Math.sqrt(d*2.45))-(variant===2?1:0)));
+ let first=lo(floor(d/3),round(peak*.42)),left=d-first;
+ let n=hi(3,round(2*left/peak)-1);
+ if(n+1>T-4)return;
+ // Apportion the remaining travel to a descending triangle; rounding only
+ // changes the length of a plateau, never creates a second acceleration.
+ let total=n*(n+1)/2,tail=Array.from({length:n},(_,i)=>clamp(floor(left*(n-i)/total),1,15));
+ let missing=left-tail.reduce((a,b)=>a+b,0);
+ while(missing>0){
+  let moved=0;
+  for(let i=0;i<n&&missing;i++)if(tail[i]<15){tail[i]++;missing--;moved++}
+  if(!moved)return
+ }
+ let slide=[0,first];for(let speed of tail)slide.push(slide.at(-1)+speed);
+ const ticks=slide.length-1;
+ const earliest=hi(2,14-slide.findIndex(x=>x>d-7)),latest=lo(11,T-ticks);
+ if(earliest>latest||slide.at(-1)!==d)return;
+ return {n:1,ticks,slide,start:earliest,release:2}
+}
+// The rack indexes one slot per transfer. Its entire working register can
+// slide across the spare bed. Rows arrive in a wave, then two neighbouring
+// rows interlock before the end load descends. No row teleports at wrap.
+function wavePlan(o){
+ const center=o.rows>>1,cap=clamp(o.x+o.w-1-o.right-10,0,14);
+ const docks=[0,cap,round(cap*.72),0,round(cap*.28),cap,0];
+ // Avoid null strokes when the register shift cancels a seven-dot index.
+ for(let i=1;i<6;i++)if(abs(docks[i]-docks[i-1])===7)docks[i]+=docks[i]<cap?1:-1;
+ if(docks[5]===7)docks[5]=6;
+ o.wave=Array.from({length:6},(_,beat)=>{
+  const from=docks[beat],to=docks[beat+1],offset=[1,6,2,4,1,5][beat];
+  const rows=Array.from({length:o.rows},(_,row)=>{
+   const dx=row%2?-1:1,delta=to-from+dx*7;
+   const start=offset+round(abs(row-center)*[1.5,1,1.5,1,1.5,1][beat]);
+   const duration=hi(1,lo(18-start,abs(delta),5+floor(abs(delta)/3)));
+   const travel=Array.from({length:duration+1},(_,j)=>glide(abs(delta),j,duration)*Math.sign(delta));
+   return {start,end:start+duration,travel,dx,delta}
+  });
+  for(let i=0;i<rows.length;i++){
+   let a=rows[i];a.drop=hi(a.end,rows[i+1]?.end??13)+2;
+   if(a.drop>20)throw Error('rack overrun')
+  }
+  return {from,to,rows}
+ })
+}
+function rowTravel(a,t){return a.travel[clamp(t-a.start,0,a.travel.length-1)]}
+function rowPose(w,row,t){
+ const a=w.rows[row],shift=w.from+rowTravel(a,t);
+ return {shift,down:[0,1,3,7,6,7][clamp(t-a.drop,0,5)]}
+}
+function moveBank(s,b,w,t,n){
+ if(s.k==='rack'){
+  const p=rowPose(w,s.row,t);b.x+=p.shift;if(s.turn)b.y+=p.down;
+ }else if(s.k==='intake'){
+  // Start at frame 12. The inlet covers its first seven dots while the
+  // top row indexes; by frame 19 the pocket is guaranteed to be open.
+  b.x+=lo(t,7)+glide(7+w.to,t-7,7)
+ }else{
+  b.x+=w.from-glide(s.d+w.from,t,n)
+ }
+}
+function rackDrive(S,o,f){
+ const t=mod(f,26),w=o.wave[mod(floor(f/26),6)];
+ for(let j=0;j<o.rows;j++){
+  const y=o.top+j*7,a=w.rows[j],p=rowPose(w,j,t);
+  const low=o.left+p.shift+(a.dx<0?7:0),high=low+7*(o.n-1)+5;
+  // The ram reaches the trailing edge, follows the row, then withdraws
+  // completely before the pocket above is allowed to open.
+  const side=a.delta>0?1:-1,base=side===1?o.left-5:o.x+o.w-5;
+  const nose=side===1?low-1:high+1;
+  // The spring bank follows the free side of each row. On left-going
+  // rows it must open by one pocket before the box above descends.
+  const jaw=high+2+(a.dx<0?clamp((t-a.end)*4,0,7):0),stop=o.x+o.w-5;
+  if(jaw<stop){
+   rect(jaw,y,1,6,2);
+   for(let k=1;k<=4;k++)dash(jaw+1+(k%2),y+k,stop-jaw-2,2,2)
+  }
+  const hold=clamp(t-a.start+3,0,3)-clamp(t-a.end,0,2)*1.5;
+  if(j||side<0){
+   const head=mix(base,nose,hold/3);
+   for(let line of [[1,3],[2],[1,2,4]][mode(S,'rack')])rect(lo(head,base),y+line,abs(head-base)+1,1,2);
+   rect(head,y,1,6,3)
+  }
+  // A short travelling latch in the guide bank signals the hand-off.
+  const end=o.x+o.w-1;
+  if(t>=a.start&&t<a.drop+3)rect(end-2,y+1,1,4,3)
+ }
+}
+
+// At high speed an entire box could fit between two samples. During inspection
+// also test that swept strip against fixed parts, then intersect the two
+// time intervals of relative overlap with every other moving box.
+function checkPassage(S,f,history){
+ const old=history.xy,now=S.positions;
+ if(history.frame===f-1&&old){
+  for(const b of now){
+   const u=old[b.id],vx=b.x-u.x,vy=b.y-u.y;
+   if(abs(vx)+abs(vy)<=6)continue;
+   const x0=lo(b.x,u.x),x1=hi(b.x,u.x)+6,y0=lo(b.y,u.y),y1=hi(b.y,u.y)+6;
+   for(let y=y0;y<y1;y++)for(let i=y*W+x0;i<y*W+x1;i++){
+    if(buf[i]&&history.metal[i])throw Error('blocked '+[f,b.id,b.slot.k,u.x,u.y,b.x,b.y,i%W,floor(i/W)])
+   }
+   for(const c of now){
+    if(c.id===b.id||c.id===b.partner)continue;
+    const v=old[c.id];
+    if(lo(c.x,v.x)>=x1||hi(c.x,v.x)+6<=x0||lo(c.y,v.y)>=y1||hi(c.y,v.y)+6<=y0)continue;
+    let entry=0,exit=1;
+    for(const axis of ['x','y']){
+     const start=u[axis]-v[axis],speed=b[axis]-c[axis]-start;
+     if(!speed){if(abs(start)>=6)exit=0;continue}
+     const a=(-6-start)/speed,z=(6-start)/speed;
+     entry=hi(entry,lo(a,z));exit=lo(exit,hi(a,z))
+    }
+    if(entry<exit)throw Error('crossed '+[f,b.id,c.id,b.slot.k,c.slot.k])
+   }
+  }
+ }
+ history.frame=f;
+ history.xy=now.map(b=>({x:b.x,y:b.y}));
+ (history.metal??=new Uint8Array(W*H)).set(buf)
+}
+
+
+// Select existing junctions, reserving adjacent free space before generating
+// the decoration. Each device consumes and releases the same moving ID.
+function verticalUnits(S,legs,first){
+ const line=legs.slice(0,first.id),lifts=line.filter(a=>a.type==='lift'),falls=line.filter(a=>a.type==='fall');
+ const lift=S.kind===0&&S.seed%3!==1?lifts.at(-1):lifts[S.kind===0||S.kind===1?1:0]||lifts[0];
+ const spring=S.kind===0?falls[1]:S.kind===3?falls.find(a=>legs[a.id+1].type==='push'):falls[0];
+ const cranes=line.filter(a=>a.type==='crane');
+ const gondola=cranes.find(a=>a.X-a.x>=36)||cranes.at(-1);
+ S.devices=[];
+ return {lift,spring,gondola}
+}
+// Integrate a monotone integer velocity table. The remaining distance goes
+// into the fastest steps, with no isolated slow frame on a long fall.
+function ramp(d,n,cap=14){
+ const weights=Array.from({length:n},(_,i)=>i+1);
+ let a=0,b=d;
+ for(let it=0;it<22;it++){
+  const m=(a+b)/2;
+  if(weights.reduce((sum,x)=>sum+clamp(floor(x*m),1,cap),0)>d)b=m;else a=m
+ }
+ const speed=weights.map(x=>clamp(floor(x*a),1,cap));
+ let left=d-speed.reduce((s,x)=>s+x,0);
+ for(let i=n-1;i>=0&&left;i--)if(speed[i]<cap){speed[i]++;left--}
+ if(left)throw Error('unreachable dock '+[d,n]);
+ return speed
+}
+function verticalPlan(S,a,k){
+ const {x,y,X,Y}=a,d=abs(Y-y),v=mode(S,k),points=[];
+ let cues,top,bottom;
+ if(k==='launch'){
+  const over=lo([3,1,5][v],Y-2),power=clamp(12-floor(d/9),3,10),apex=21;
+  // A visible driving stroke precedes the high-speed free flight.
+  const strokeLength=clamp(round(d/13),3,7);
+  const vs=[strokeLength,...ramp(d+2+over-strokeLength,apex-power-1).reverse()];
+  let pos=y;
+  for(let t=0;t<=26;t++){
+   if(t===power-1||t===power)pos++;
+   if(t>power&&t<=apex)pos-=vs[t-power-1];
+   if(t>apex)pos=Y-over+round(over*Math.pow(clamp((t-apex)/4),2));
+   const u=t-power;
+   const stroke=u<=1?pos-y:u<4?mix(2-vs[0],0,(u-1)/3):0;
+   points.push({x,y:pos,deck:y+6+stroke,catcher:clamp(t-20,0,3),u})
+  }
+  cues=[['蓄圧',power],['発射',power+1],['頂点',apex],['着座',25]];
+  top=Y-over-4;bottom=y+20
+ }else{
+  const depth=[10,8,12][v],contact=16;
+  let n=lo(16,hi(6,round(Math.sqrt((d+depth)*1.85))));
+  let vs=ramp(d+depth,n);
+  while(vs.slice(-3).reduce((a,b)=>a+b,0)<depth+7&&n>5)vs=ramp(d+depth,--n);
+  const open=contact-n,over=[3,1,4][v];
+  let pos=y;
+  for(let t=0;t<=26;t++){
+   if(t>open&&t<=contact)pos+=vs[t-open-1];
+   const dt=t-contact;
+   if(dt>0)pos=Y+[0,depth+3,depth+4,depth,round(depth*.36),0,-over,-over,-1,0,0][dt];
+   const deck=Y+6+depth+([0,3,4,0,-3,-1,1,0][dt]||0);
+   points.push({x,y:pos,deck,catcher:clamp(dt-5,0,3),u:t-open})
+  }
+  cues=[['開放',open],['圧縮',18],['反発',20],['受け渡し',25]];
+  top=y-4;bottom=Y+30
+ }
+ return {x,y,X,Y,k,points,cues,top,bottom}
+}
+// The loaded and folded carriers follow the same sampled cable. Walk by
+// arc length, so a change in slope doesn't turn into a change in speed.
+function cablePlan(S,a,legs){
+ const {x,y,X,Y}=a,dir=Math.sign(X-x),span=abs(X-x),v=mode(S,'gondola');
+ const above=legs[a.id-1].y;
+ const ceiling=a.type==='queue'?above+30:S.kind===2?legs[2].y+45:19;
+ const rise=hi(6,lo(floor(span*.40),y-ceiling,a.extra?hi(16,a.extra-9):17));
+ const bend=clamp(round(span*.29),4,floor(span*.4));
+ const heights=[[0,0],[bend,rise],[floor(span*.5),rise-[2,0,5][v]],[span-bend,rise],[span,0]];
+ const path=[],arc=[0];
+ for(let i=0;i<=span;i++){
+  let j=1;while(i>heights[j][0])j++;
+  const [l,h]=heights[j-1],[r,H1]=heights[j];
+  const dy=mix(h,H1,(i-l)/(r-l));
+  path.push({x:x+dir*i,y:y-dy});
+  if(i)arc.push(arc.at(-1)+Math.hypot(1,path[i].y-path[i-1].y))
+ }
+ const dist=arc.at(-1),points=[];
+ // Use two occupied cars on long tracks and one on short tracks.
+ const n=dist<56?1:2,end=26*n;
+ for(let t=0;t<=end;t++){
+  const f=clamp(t/end);
+  const l=dist*f;
+  let i=arc.findIndex(q=>q>=l);if(i>0&&l-arc[i-1]<arc[i]-l)i--;
+  points.push({...path[i],i})
+ }
+ const cues=[['乗車',0],['登り',round(end*.25)],['山越え',round(end*.58)],['降車',end-1]];
+ return {k:'gondola',x,y,X,Y,points,path,n,cues,top:y-rise-18,bottom:y+12,dir,bend}
+}
+function addUnit(S,u,id,slots,masks){
+ S.devices.push(u);
+ S.lanes.push({...u,id});
+ const l=lo(u.x,u.X)-6,r=hi(u.x,u.X)+12;
+ rect(l,u.top,r-l,u.bottom-u.top,1);
+ for(let p of u.path||u.points)masks.push([p.x,p.y,6,6]);
+ if(!u.path)masks.push([u.x,lo(u.y,u.Y),6,abs(u.y-u.Y)+6]);
+ for(let j=0;j<(u.n||1);j++)slots.push({...u,j})
+}
+function unitBed(a){
+ const {x,y,Y,k,path}=a;
+ if(path){
+  for(let i=0;i<path.length;i++){
+   const p=path[i],prev=path[hi(i-1,0)];
+   for(let h of [10,16])line(prev.x+2,prev.y-h,p.x+2,p.y-h,1,h===10?1:2);
+   if(i%5===0)vert(p.x+2,p.y-14,4,3,2)
+  }
+  for(let i of [0,path.length-1]){
+   let p=path[i];ring(p.x+2,p.y-13,3,1);dot(p.x+2,p.y-13,3)
+  }
+  return
+ }
+ const base=a.bottom-2,high=lo(y,Y);
+ for(let xx of [x-4,x+9]){
+  rect(xx,high+8,1,base-high-8,2);vert(xx,high+10,base-high-11,4,0)
+ }
+ rect(x-5,base,16,1);dash(x-4,base+1,14,2,2);
+ if(k==='launch'){
+  edge(x-2,y+12,10,6);teeth(x,y+14,6,3,2,2);
+  for(let h=Y+11;h<y-4;h+=12){
+   dot(x-2,h,2);dot(x-1,h-1,2);dot(x+7,h,2);dot(x+6,h-1,2)
+  }
+ }
+}
+function dockFingers(x,y,n){
+ for(let j=0;j<n;j++){dot(x+j,y+6,3);dot(x+5-j,y+6,3)}
+}
+function drawVertical(S,b){
+ const {x,y,Y,k,points,bottom}=b.slot;
+ const {deck,catcher,u}=points[b.now];
+ // Retract the upper catch after the previous parcel has moved away.
+ const open=k==='spring'?13:12;
+ dockFingers(x,Y,hi(catcher,clamp(open-b.now,0,3)));
+ if(k==='spring'){
+  dockFingers(x,y,clamp(-u,0,3));
+  const foot=bottom-3;
+  rect(x-2,Y+7,10,1,0);
+  for(let dx of [0,4]){
+   const h=foot-deck-2;
+   for(let i=0;i<h;i++){
+    const turn=floor(i*8/h)%4;
+    dot(x+dx+[0,1,2,1][turn],deck+2+i,2)
+   }
+  }
+  rect(x-2,foot,10,1);rect(x-1,deck,8,1,3);rect(x,deck+1,6,1,1);
+  stamp(S,k,x-1,deck)
+ }else{
+  rect(x-2,y+7,10,2,0);
+  for(let dx of [0,5])rect(x+dx,deck+2,1,y+12-(deck+2),2);
+  rect(x+2,deck+2,2,y+12-(deck+2),1);
+  rect(x-1,deck,8,1,3);rect(x,deck+1,6,1,1);stamp(S,k,x-1,deck);
+  if(u>=1&&u<=3)for(let dx of [-2,7])vert(x+dx,y-u*2-4,3,2,3);
+  if(u>=2&&b.y>Y+6)for(const dx of [-4,9]){
+   rect(x+dx,b.y+1,1,4,3);dot(x+dx-Math.sign(dx),b.y+2,2)
+  }
+ }
+}
+function drawCabin(S,b){
+ const {x,y,slot:s}=b,t=s.j*26+b.now,end=s.n*26;
+ const gate=clamp(lo(t,end-t)-1,0,4);
+ // The cabin stays level on the hanger even over a sloping section.
+ rect(x+2,y-9,2,7,2);
+ edge(x-1,y-12,8,4);rect(x+1,y-11,4,2,3);
+ stamp(S,'gondola',x-1,y-12);
+ rect(x-2,y-2,10,1);rect(x-1,y+6,8,1,3);
+ if(gate){
+  for(let dx of [-2,7]){rect(x+dx,y-1,1,gate,1);rect(x+dx,y+7-gate,1,gate,1)}
+  rect(x,y+7,6,1,2)
+ }
+}
+function cableReturn(a,f){
+ const p=a.path,idx=round((p.length-1)*(1-mod(f,26)/26)),q=p[idx];
+ rect(q.x,q.y-17,6,3,2);rect(q.x+1,q.y-16,4,1,0);dot(q.x+2,q.y-16,3);
+ for(let i of [0,p.length-1]){
+  const c=p[i],a=mod(f,4);
+  for(let sign of [-1,1])dot(c.x+2+sign*[0,1,2,1][a],c.y-13+sign*[-2,-1,0,1][a],3)
+ }
+}
+
+// Fit integer velocities to a drop, keeping the last step at impact speed.
+// Monotonic increments prevent a rounding wobble or braking in mid-air.
+function gravityCurve(d,ticks){
+ if(ticks<2||ticks>=d||d>1+6*(ticks-1))return;
+ let low=0,high=6;
+ for(let j=0;j<22;j++){
+  const g=(low+high)/2;
+  let sum=0;
+  for(let i=0;i<ticks;i++)sum+=lo(6,1+floor(g*i));
+  if(sum>d)high=g;else low=g
+ }
+ let speeds=Array.from({length:ticks},(_,i)=>lo(6,1+floor(low*i)));
+ let remaining=d-speeds.reduce((a,b)=>a+b,0);
+ for(let i=ticks-1;i>0&&remaining;i--)if(speeds[i]<6){speeds[i]++;remaining--}
+ if(remaining)return;
+ let out=[0];for(let speed of speeds)out.push(out.at(-1)+speed);
+ return out
+}
+function gravity(d,T,A,free=false){
+ const target=d<=30?round(2*Math.sqrt(d)-1):round(d/6+5);
+ const mid=floor(T/2);
+ for(let settle of free?[4,2]:[0])for(let r=0;r<=d;r++)for(let ticks of (r?[target-r,target+r]:[target])){
+  let curve=gravityCurve(d,ticks);if(!curve)continue;
+  const n=Math.ceil((ticks+settle)/A),away=curve.findIndex(y=>y>=7),approach=curve.findIndex(y=>y>d-7);
+  let first=hi(0,Math.ceil((n-1)*A)+mid+1-approach),last=lo(mid-away,floor(n*A)-ticks-settle);
+  if(first>last)continue;
+  let start=clamp(mid-away-1,first,last);
+  const impact=d-curve[ticks-1];
+  let bounce=!free?null:settle===2?[0,1,0]:impact>=6&&d>=42?[0,2,3,2,0]:[0,1,2,1,0];
+  return {curve,n,start,ticks,bounce}
+ }
+ throw Error('Impossible fall '+[d,T,A])
+}
+// A shipment advances one station per beat. Station ownership is a cyclic
+// permutation. The last frame of a GIF and its first exchange positions, not IDs.
+const gap=7;
+function profile(length,T,requested,type,A){
+ const rail=type==='belt'||type==='feed'||type==='slide'||type==='return'||type==='trolley';
+ let best,score=Infinity;
+ for(let v=1;v<=6;v++){
+  const ticks=Math.ceil(length/v),n=Math.ceil(ticks/A);
+  if(n<1||!rail&&n!==1)continue;
+  const cap=floor(n*A),slack=cap-ticks;
+  if(slack<0)continue;
+  const clear=Math.ceil(7/v),mid=floor(T/2);
+  const first=hi(0,Math.ceil((n-1)*A)+mid+clear-ticks),last=lo(slack,mid-clear);
+  if(first>last)continue;
+  const start=clamp(floor(slack/2),first,last);
+  const merit=abs(n-requested)*3+v*.8+slack/T*2;
+  if(merit<score){best={v,n,start,ticks};score=merit}
+ }
+ if(!best)throw Error('No integer speed for '+[length,T,requested,type,A]);
+ return best
+}
+function plan(S){
+ const A=S.frames/S.beats,T=floor(A),mid=floor(T/2);
+ S.clock={T,A,mid};S.lanes=[];S.tracks=[];S.total=0;S.bins=[];S.presses=[];
+ 
+ const masks=[];buf.fill(0);
+ function channel(x,y,X,Y,k,id){
+   if(x!==X&&y!==Y)throw Error('non axial route');
+   let l=lo(x,X),t=lo(y,Y),w=abs(X-x)+6,h=abs(Y-y)+6;
+   if(l<0||t<0||l+w>W||t+h>H)throw Error('track outside frame');
+   S.lanes.push({x,y,X,Y,k,id});masks.push([l,t,w,h]);
+   if(k==="trolley")rect(l-5,t-13,w+10,13,1);
+   rect(l-4,t-4,w+8,h+9,1)
+ }
+ let base=0;
+ for(let id=1;id<=S.circuits;id++){
+  let legs=S.legs.filter(a=>a.circuit===id),slots=[];
+  function add(slot){slots.push(slot)}
+  function straight(x,y,X,Y,k='feed',want=1){
+   let d=abs(X-x)+abs(Y-y);if(!d)return;
+   if(d<14)throw Error('short segment '+JSON.stringify([id,k,x,y,X,Y]));
+   // Long elevators use a chain of carriers, shorter ones run one stroke.
+   let kick;
+   if(k==='push'){
+    kick=impulse(d,T,want,Math.sign(X-x));
+    if(!kick){
+     // Retain a complete launch even when the tempo demands a relay.
+     const turn=x+Math.sign(X-x)*floor(d*.55);
+     straight(x,y,turn,y,'push');
+     straight(turn,y,X,Y,'belt');return
+    }
+    const dir=Math.sign(X-x);
+    rect(dir>0?x-14:x+6,y-4,14,14,1)
+   }
+   if(k==='lift'&&d>4*T){k='return';want=hi(2,round(d/(T*3)))}
+   if(k==='queue')k='feed';
+   let pr=kick||(Y>y?gravity(d,T,A,k==='fall'):profile(d,T,want,k,A)),axis=x===X?'y':'x';
+   if(k==='fall')pr.bounce=rebound(pr.bounce,mode(S,'fall'));
+   channel(x,y,X,Y,k,id);
+   if(k==='stamp'){
+    let v=Math.ceil(d/10),ticks=Math.ceil(d/v);
+    pr={v,ticks,start:mid-floor(ticks/2),n:1}
+   }
+   if(k==='push')S.lanes.at(-1).stroke=kick.slide[kick.release];
+   if(k==='belt'){
+     // A tooth moves at the line speed. Pick a pitch which closes the loop.
+     let pitch=2*pr.v+2;
+     for(let i=pitch+1;i<=14;i++)if((S.frames*pr.v)%i<(S.frames*pr.v)%pitch)pitch=i;
+     Object.assign(S.lanes.at(-1),{pitch:[pitch,6,12][mode(S,'belt')],speed:pr.v})
+   }
+   for(let j=0;j<pr.n;j++)add({x,y,X,Y,k,j,d,axis,...pr})
+  }
+  function bank(a){
+   const o=S.units.find(o=>o.k==='tank'&&o.exit===a.X&&o.y+o.h===a.Y);
+   if(!o)throw Error('missing store');
+   let left=a.x,top=o.y+7,baseY=a.Y-21;
+   let rows=floor((baseY-top)/7)+1;if(rows%2===0)rows--;
+   if(rows<3||a.y-top<14)top=a.y-14;
+   top=hi(top,o.y+1);
+   rows=floor((baseY-top)/7)+1;if(rows%2===0)rows--;
+   let n=clamp(2+o.cols,6,floor((o.x+o.w-left-13)/7));
+   let right=left+n*7;
+   // Leave a clear horizontal exit after the last descent.
+   if(right-a.X<14){n=Math.ceil((a.X+14-left)/7);right=left+n*7}
+   let X0=left+14;
+   // Keep the intake shaft outside the stack. Its carriage stops at row zero.
+   if(right-X0<28)throw Error('store width');
+   let bottom=top+7*rows;
+   const store={...o,left:X0,right,top,bottom,rows,n:n-2,track:id,portX:left};
+   wavePlan(store);S.bins.push(store);
+   rect(o.x-2,o.y-2,o.w+4,o.h+4,1);
+   straight(left,a.y,left,top,'lift');
+   // One new load joins the head as the row moves forward.
+   straight(left,top,X0,top,'intake');slots.at(-1).store=store;
+   for(let row=0;row<rows;row++){
+    let y=top+7*row,dx=row%2?-1:1,x=dx===1?X0:right,last=dx===1?right:X0;
+    channel(x,y,last,y,'rack',id);channel(last,y,last,y+7,'rack',id);
+    for(let i=0;i<n-2;i++)add({k:'rack',x:x+i*7*dx,y,dx,turn:i===n-3,row,store})
+   }
+   straight(right,bottom,a.X,bottom,'out');slots.at(-1).store=store;
+   straight(a.X,bottom,a.X,legs[a.id+1].Y,'fall')
+  }
+  // Use the right descent as the inlet and the left return lift as the outlet.
+  const right=hi(...legs.map(a=>a.x));
+  const first=legs.filter(a=>a.x===right&&a.X<right).sort((a,b)=>b.y-a.y)[0];
+  const units=verticalUnits(S,legs,first);
+  for(let a of legs){
+   if(a===first){wideReturn(S,legs,a,channel,slots);break}
+   const {x,y,X,Y,type:k,extra}=a;
+   if(legs[a.id-1]?.type==='inside')continue;
+   if(k==='inside'){bank(a);continue}
+   if(a===units.gondola){addUnit(S,cablePlan(S,a,legs),id,slots,masks);continue}
+   if(a===units.lift||a===units.spring){
+    addUnit(S,verticalPlan(S,a,a===units.lift?'launch':'spring'),id,slots,masks);continue
+   }
+   if(k==='push'&&legs[a.id-1]===units.gondola){straight(x,y,X,Y,'belt');continue}
+   if(k==='crane'){
+    let high=y-hi(12,extra-10),rise=y-high,span=X-x;
+    let hoist=hi(3,Math.ceil(rise/6)),drop=gravity(rise,T,A),run=T-hoist-drop.ticks-1;
+    // A long traverse gets a dedicated upper rail with multiple trolleys.
+    if(span>run*6||rise>hoist*6){
+     high=lo(y-14,high);
+     straight(x,y,x,high,'hoist');
+     straight(x,high,X,high,'trolley',hi(1,round(span/(T*3))));
+     straight(X,high,X,Y,'lower')
+    }else{
+     channel(x,y,x,high,'hoist',id);channel(x,high,X,high,'trolley',id);channel(X,high,X,Y,'lower',id);
+     add({x,y,X,Y,k,high,rise,span,hoist,run,curve:drop.curve})
+    }
+   }else if(k==='queue'&&abs(X-x)+abs(Y-y)>=28){
+     // Rigid row, with the last pitch left clear at a turn.
+     const d=abs(X-x)+abs(Y-y),n=floor(d/7)-1,dx=Math.sign(X-x),dy=Math.sign(Y-y);
+     channel(x,y,X,Y,'queue',id);
+     for(let j=0;j<n;j++)add({x:x+j*dx*7,y:y+j*dy*7,k:'index',dx,dy,d:j===n-1?d-7*j:7,first:j===0})
+   }else straight(x,y,X,Y,k,a.n)
+  }
+  let start=round(legs[0].phase*A);
+  S.tracks.push({slots,base,start,id});base+=slots.length
+ }
+ S.total=base;
+ S.mask=buf.slice();buf.fill(0);
+ for(let [x,y,w,h] of masks)rect(x-1,y-1,w+2,h+2,1);
+ for(let a of S.pair.stages){
+  rect(lo(a.x,a.X)-1,lo(a.y,a.Y)-1,abs(a.x-a.X)+14,abs(a.y-a.Y)+8,1)
+ }
+ rect(S.pair.L-3,S.pair.H0-1,18,8,1);
+ for(const o of S.bins){
+  const reach=hi(...o.wave.map(w=>w.to));
+  rect(o.left,o.top,o.right-o.left+reach+6,o.bottom-o.top+6,1)
+ }
+ S.clear=buf.slice();
+ if(S.tracks.length!==1||S.total!==S.tracks[0].slots.length)throw Error('Invalid cycle');
+ // The auxiliary units only contain machine parts. No cargo lives off the line.
+ S.cells=[];
+ for(let o of S.units){
+  if(o.k==='tank'||o.w<13||o.h<20)continue;
+  let {x,y,w,h}=o;
+  // Trim the requested room into the largest unobstructed rectangle.
+  let heights=new Int16Array(w),best=0,room;
+  for(let j=0;j<h;j++){
+   let stack=[];
+   for(let i=0;i<=w;i++){
+    let z=i===w?0:(S.mask[(y+j)*W+x+i]?0:heights[i]+1);
+    if(i<w)heights[i]=z;
+    let a=i;
+    while(stack.length&&stack.at(-1)[1]>z){
+     let [u,H0]=stack.pop();a=u;
+     let width=i-u;
+     if(H0>=20&&width>=13&&width*H0>best){best=width*H0;room={x:x+u,y:y+j-H0+1,w:width,h:H0}}
+    }
+    if(!stack.length||stack.at(-1)[1]<z)stack.push([a,z])
+   }
+  }
+  if(!room)continue;
+  if(room.h>mid*5+11){room.y+=room.h-(mid*5+11);room.h=mid*5+11}
+  let stamp=o.k==='press'&&room.w>32&&room.h>26;
+  let n=stamp?clamp(floor(room.w/31),1,5):clamp(floor((room.w-4)/9),1,8);
+  S.cells.push({...o,...room,n});
+  buf.set(S.mask);rect(room.x-1,room.y-1,room.w+2,room.h+2);S.mask.set(buf)
+ }
+ buf.fill(0);
+ for(let a of S.lanes)bed(a,S);
+ for(let o of S.bins)binShell(o,S);
+ pairBed(S.pair,S);
+ for(let i=0;i<buf.length;i++)if(S.clear[i])buf[i]=0;
+ S.bed=buf.slice();
+ compileFlow(S);
+}
+
+
+// The wide part of the cycle starts at the foot of the right-hand shaft.
+// A pair arrives every 52 frames. Its two IDs stay in their own 26-frame slots.
+function wideReturn(S,legs,first,channel,slots){
+ const {x:R,y:Y}=first,{x:L,y:B,Y:T}=legs.at(-1),J=R-38,H0=T+36;
+ const end=(S.kind===1||S.kind===2)?234:208,split=end-14;
+ const m=S.pair={R,Y,L,B,T,J,H0,end,split,stages:[],index:slots.length};
+ let x=J,y=Y,t=52;
+ channel(R,Y,J,Y,'pair',1);
+ rect(J-10,Y-19,36,33);
+ // The union of both 6px paths reserves the complete swept 12px body.
+ function travel(k,X,Z,stop,curve=null){
+  if(stop<=t||x!==X&&y!==Z)throw Error('invalid paired path');
+  channel(x,y,X,Z,'pair',1);
+  let maskX=lo(x,X),maskY=lo(y,Z),mw=abs(X-x)+12,mh=abs(Z-y)+6;
+  rect(maskX-3,maskY-4,mw+7,mh+12);
+  m.stages.push({k,x,y,X,Y:Z,start:t,stop,curve});
+  x=X;y=Z;t=stop
+ }
+ function kick(X,stop){
+  const shot=impulse(x-X,26,1,-1);
+  if(!shot||shot.ticks>stop-t)throw Error('kick timing '+[x-X,stop-t,shot?.ticks]);
+  m.shot=shot;travel('kick',X,y,t+shot.ticks,shot.slide)
+ }
+ function fall(stop){
+  let g=gravity(B-y,26,26,true);
+  const curve=[...g.curve,...rebound(g.bounce,mode(S,'drop')).slice(1).map(h=>B-y-h)];
+  if(curve.length-1>stop-t)throw Error('fall timing');
+  travel('drop',x,B,t+curve.length-1,curve)
+ }
+ let dies=legs.filter(a=>a.extra&&a.type!=='crane').map(a=>({x:a.x,top:a.extra}));
+ if(S.kind===3)dies=[130,90,50].map(d=>({x:L+d,top:B-16}));
+ if(S.kind===2){
+  const bend=legs[first.id+1],upper=legs[first.id+2];
+  kick(bend.x,74);
+  travel('jack',x,bend.Y,t+12);
+  travel('belt',upper.X,y,121);
+  fall(139);
+  travel('feed',dies[0].x,B,145)
+ }else if(S.kind===1){
+  const chute=legs[first.id+2];
+  kick(x-54,70);
+  travel('belt',chute.x,y,108);
+  fall(126);
+  travel('feed',dies[0].x,B,133)
+ }else{
+  kick(x-54,70);
+  travel('belt',dies[0].x,y,103)
+ }
+ // Independent dies accept one joined load per cycle, with staggered strokes.
+ const departure=end-53,begin=t;
+ for(let j=0;j<dies.length;j++){
+  const top=dies[j].top,next=dies[j+1]?.x??L;
+  const due=begin+round((departure-begin)*(j+1)/dies.length);
+  S.presses.push({x,y,top,arrival:t,go:t+3});
+  rect(x-9,top-1,30,y-top+16);
+  t+=3;travel('die',next,B,due)
+ }
+ travel('elevator',L,H0,split-5);
+ channel(L,H0,L,T,'pair',1);
+ rect(L-7,H0-12,22,32);
+ for(let j=0;j<end/26;j++)slots.push({k:'pair',x:R,y:Y,j});
+ m.path=Array.from({length:split+1},(_,age)=>{
+  const a=m.stages.find(a=>age<=a.stop)||m.stages.at(-1);
+  let u=age-a.start,d=abs(a.X-a.x)+abs(a.Y-a.y);
+  const move=a.curve?a.curve[clamp(u,0,a.curve.length-1)]:glide(d,u,a.stop-a.start);
+  return {x:a.x+Math.sign(a.X-a.x)*move,y:a.y+Math.sign(a.Y-a.y)*move,k:a.k}
+ })
+}
+function pairStep(S,b,arrival,now){
+ const m=S.pair,{R,J,Y,L,H0,T,split}=m;
+ b.front=mod(arrival,2)===0;
+ const age=b.age=now+26*(b.slot.j+(b.front?0:1));
+ if(age<47){
+  b.x=R-(b.front?glide(R-J,age,36):glide(R-J-12,age-26,15)+clamp(age-41,0,6));
+  b.y=Y;return
+ }
+ if(age<=split){
+  const pose=m.path[age];b.x=pose.x+(b.front?0:6);b.y=pose.y;
+  if(b.front)S.joined.push({...pose,front:b.id,back:mod(b.id-1,S.total),age});
+  return
+ }
+ // A two-piece landing table separates the halves. The first rises,
+ // the second indexes across into the same exit shaft after it clears.
+ const u=age-split,spread=clamp(u,0,2);
+ if(b.front){
+  b.x=L-spread+clamp(u-2,0,2);b.y=H0-distance(H0-T,u-5,9)
+ }else{
+  b.x=L+6+spread-clamp(u-10,0,8);b.y=H0-glide(H0-T,u-18,22)
+ }
+}
+function pairBed(m,S){
+ const {L,B,T,H0,J,R,Y}=m;
+ const rail=(x,X,y,feed=false)=>{
+  let l=lo(x,X),w=abs(x-X)+12;
+  rect(l,y+7,w,1);rect(l,y+12,w,1,2);
+  const pitch=feed?[6,4,8][mode(S,'transfer')]:6;
+  for(let i=l+2;i<l+w-2;i+=pitch){edge(i-1,y+9,3,2,2);if(feed)stamp(S,'transfer',i-1,y+9)}
+ };
+ rail(J,R-6,Y);
+ for(let a of m.stages){
+  if(a.y===a.Y)rail(a.x,a.X,a.y,a.k==='feed');
+  else{
+   const top=lo(a.y,a.Y),h=abs(a.y-a.Y);
+   for(let xx of [a.x-2,a.x+13]){
+    rect(xx,top+6,1,h-7,2);vert(xx,top+8,h-10,a.k==='drop'?3:[3,2,5][mode(S,a.k)],0);
+    if(a.k==='drop')for(let i=top+6;i+2<top+h-1;i+=3)stamp(S,'drop',xx,i)
+   }
+   if(a.k==='elevator'){
+    rect(L-5,H0+8,1,B-H0-1);
+    for(let h=H0+12;h<B;h+=10)rect(L-5,h,3,1,2)
+   }
+  }
+ }
+ const c=J+6;
+ edge(c-13,Y-17,26,5);dash(c-10,Y-15,20,3,2);
+ rect(c-10,Y-11,20,1,2);
+ for(let u of [c-13,c+11]){
+  rect(u,Y-12,2,10,2);vert(u,Y-11,9,2,0);edge(u-1,Y+8,4,5)
+ }
+ rect(L-3,T+7,1,H0-T-10,2);vert(L+8,T+8,H0-T-10,2,2);
+ edge(L-8,H0-7,5,19);vert(L-6,H0-5,16,3,3);
+ rect(L-6,H0-9,13,1);rect(L-6,H0+13,5,1);
+ rect(L+12,H0-8,2,7);rect(L+12,H0+8,2,7)
+}
+function pairHardware(S,f){
+ const m=S.pair,{L,B,T,H0,J,R,Y,split}=m;
+ const phase=mod(f,52);
+ let c=J+6,t=phase<16?phase+52:phase;
+ let h=clamp(t-41,0,6)-clamp([t-48,(t-48)*2,floor((t-48)*.75)][mode(S,'merge')],0,6),py=Y-10+h;
+ for(let u of [c-7,c+5])rect(u,Y-10,2,h,2);
+ edge(c-9,py,18,4);teeth(c-7,py+1,14,2,3,2);stamp(S,'merge',c-9,py);
+ if(t>=47&&t<52)rect(c-3,Y-16,6,3,3);
+ // A recessed driving dog rises behind the joined block and retracts
+ // under the running surface before the next single reaches the press.
+ const kick=m.shot,s=phase<30?phase:phase-52;
+ let tip=J+12-kick.slide[clamp(s,0,kick.release)]+distance(kick.slide[kick.release],s-4,5);
+ let q=clamp(s+3,0,3)-clamp(s-kick.release+[0,1,-1][mode(S,'kick')],0,3);
+ rect(tip,Y+7-2*q,2,2*q+4,3);rect(tip,Y+9,J+18-tip,2,2);stamp(S,'kick',tip,Y+7-2*q);
+ // Chain platforms, a landing gate and the roller belt.
+ for(let a of m.stages){
+  if(a.k==='belt'){
+   const speed=Math.ceil((a.x-a.X)/(a.stop-a.start));
+   const pitch=[13,6,12][mode(S,'wide')];
+   for(let i=a.X+13+mod(-f*speed,pitch);i<a.x-1;i+=pitch){
+    rect(i,a.y+8,2,1,3);dot(i-1,a.y+9,2);stamp(S,'wide',i-1,a.y+8)
+   }
+  }
+ }
+ for(let b of S.positions){
+  if(b.slot.k!=='pair')continue;
+  if(b.age>split&&b.y<H0)rect(b.x,b.y+6,6,1,3);
+  if(!b.front||b.age<47||b.age>split)continue;
+  const k=m.path[b.age].k;
+  if(k==='belt'){
+   const splitLine=m.stages.find(a=>a.k==='belt');
+   if(b.x>splitLine.X+1)rect(b.x,b.y+6,12,1,3)
+  }
+  if(k==='elevator'||k==='jack'){
+   rect(b.x,b.y+6,12,1,3);rect(b.x+1,b.y+7,10,1,2);rect(b.x+4,b.y+8,4,1);stamp(S,k,b.x+1,b.y+6)
+  }
+ }
+ // Splitter shoe follows the lift up to the docking point, then opens.
+ const u=mod(f-split+12,52)-12;
+ // The jaws fold to the sides before a single rises through the exit.
+ const lock=clamp(u+10,0,4)-clamp(u-2,0,4);
+ const plunge=clamp(u+5,0,5)-clamp((u-2)*3,0,5);
+ const jawSpread=clamp(u,0,2)-clamp(u-2,0,2);
+ for(let left of [true,false]){
+  const xx=left?L-7+2*lock-jawSpread:L+11-lock+jawSpread;
+  const yy=H0-8+plunge;
+  const rail=left?L-6:L+13;
+  rect(lo(xx+1,rail),H0-10,abs(xx+1-rail)+1,2,2);
+  rect(xx+1,H0-8,1,plunge+1,2);edge(xx,yy,4,3);stamp(S,'split',xx,yy)
+ }
+ if(u>=0&&u<4)rect(L-7,H0+1,3,4,3);
+ if(u>=-5&&u<20){
+  const off=clamp(u,0,2);
+  const left=L-off+clamp(u-2,0,2),right=L+6+off-clamp(u-10,0,8);
+  if(u<6){rect(left,H0+6,6,2,3);rect(left+1,H0+8,4,2,2)}
+  if(u<19){rect(right,H0+6,6,2,3);rect(right+1,H0+8,4,2,2)}
+  rect(L-5,H0+10,19,1,2);
+  const cap=[6,4,2][mode(S,'split')],depth=clamp(u*2,0,cap)-clamp((u-6)*2,0,cap);
+  rect(L+6,H0+6-depth,u===1?1:2,depth+4,3)
+ }
+ for(let {x,y,top,arrival} of S.presses){
+  let cx=x+6,dt=mod(f-arrival+26,52)-26;
+  let gap=clamp(abs(dt-1)-1,0,6),stroke=hi(0,lo(y-top-13,29)-[0,4,8][mode(S,'die')]);
+  let pos=y-7-distance(stroke,gap,6);
+  rect(cx-11,top,23,3);dash(cx-9,top+4,19,3,2);
+  for(let xx of [cx-6,cx+4])rect(xx,top+3,2,pos-top-3,2);
+  edge(cx-9,pos,18,7);teeth(cx-7,pos+2,14,3,2);stamp(S,'die',cx-7,pos+2);
+  for(let xx of [cx-11,cx+11])vert(xx,top+5,y-top-8,2,2);
+ }
+}
+
+
+// Launch one new ID per 26 frames. Downstream, junctions hand off on
+// arrival. Only the rack, queues and paired tools require a shared phase.
+function glide(d,t,n){
+ if(t<=0)return 0;if(t>=n)return d;
+ const v=floor(d/n),r=d-v*n;
+ return v*t+clamp(t-floor((n-r)/2),0,r)
+}
+function section(s){
+ const k=s.k,span=s.ticks;
+ let duration=26,low,high,trim=0;
+ if(k==='intake'){duration=14}
+ else if(k==='out'){duration=lo(26,s.d)}
+ else if(k==='lower'){duration=span}
+ else if(k==='fall'){
+  duration=span+(s.bounce.some(Boolean)?s.bounce.length-1:0);
+  low=duration;high=duration;
+  for(let n=1;n<=2;n++){
+   if(gravityCurve(s.d,span-n))low--;
+   if(gravityCurve(s.d,span+n))high++
+  }
+ }else if(k==='push'){
+  duration=span;low=span;high=span+2
+ }else if(k==='spring'||k==='launch'){
+  trim=k==='spring'?s.cues[0][1]:s.cues[0][1]-2;
+  duration=25-trim
+ }else if(k==='gondola'){
+  duration=s.n*26
+ }else if(k==='index'&&s.d>7){
+  duration=7+Math.ceil((s.d-7)/3)
+ }else if(k==='belt'){
+  duration=span
+ }else if(['lift','return','feed','hoist','trolley'].includes(k)){
+  duration=span;
+  low=hi(Math.ceil(s.d/6),duration-6);
+  high=lo(s.d,duration+7)
+ }
+ return {s,k,trim,duration,low:low??duration,high:high??duration}
+}
+function arrange(S,sections){
+ // Fit the final handoff to the merge carousel. Spend spare frames in
+ // moving strokes, never in a pause at every endpoint.
+ const sum=key=>sections.reduce((n,r)=>n+r[key],0);
+ let total=sum('duration');
+ const min=sum('low'),max=sum('high');
+ let target=clamp(round(total/26),Math.ceil(min/26),floor(max/26))*26;
+ if(target<min||target>max){
+  // A short line may have few adjustable strokes. Let a long belt
+  // change gear instead of parking a parcel at the end of it.
+  let a=sections.filter(r=>r.k==='belt').sort((a,b)=>b.s.d-a.s.d)[0];
+  if(!a)throw Error('missing timing span');
+  a.low=Math.ceil(a.s.d/6);a.high=a.s.d;
+  target=clamp(round(total/26),Math.ceil(sum('low')/26),floor(sum('high')/26))*26
+ }
+ const rand=rng(S.seed*977+103);
+ const byPreference=sections.filter(r=>r.low<r.high).map(a=>({a,score:(['fall','push'].includes(a.k)?1000:0)+rand(0,999)})).sort((a,b)=>a.score-b.score);
+ const dir=Math.sign(target-total);
+ while(total!==target){
+  let changed=false;
+  for(let {a} of byPreference){
+   if(total===target)break;
+   if(a.duration+dir<a.low||a.duration+dir>a.high)continue;
+   a.duration+=dir;total+=dir;changed=true
+  }
+  if(!changed)throw Error('unreachable handoff')
+ }
+ for(let r of sections)r.spans=Array(6).fill(r.duration);
+ // Trade time between successive strokes. Each parcel gets its own
+ // deterministic pace. Bound phase drift so the next parcel stays clear.
+ let previous=null;
+ for(const r of sections){
+  if(['rack','intake','out','index','gondola','launch','spring','crane'].includes(r.k)){previous=null;continue}
+  if(r.low===r.high)continue;
+  if(previous){
+   const a=previous;
+   const order=rand(0,5);
+   for(let i=0;i<6;i++){
+    const delta=clamp([-3,2,0,3,-2,1][(i+order)%6],
+       hi(a.low-a.spans[i],r.spans[i]-r.high),lo(a.high-a.spans[i],r.spans[i]-r.low));
+    a.spans[i]+=delta;r.spans[i]-=delta
+   }
+  }
+  previous=r
+ }
+ return total/26
+}
+function stretchShot(s,n){
+ const table=s.slide.slice();
+ while(table.length<=n){
+  // Preserve the two contact samples, lengthen the run-out by one dot.
+  let i=3;
+  while(i<table.length-1&&table[i+1]-table[i]===table[i]-table[i-1])i++;
+  if(table[i]-table[i-1]<=1)i=2;
+  for(let j=i;j<table.length;j++)table[j]--;
+  table.push(s.d)
+ }
+ return table
+}
+function compileFlow(S){
+ const slots=S.tracks[0].slots,stages=slots.filter(s=>s.k!=='pair'&&!s.j).map(section);
+ const before=arrange(S,stages),pair=slots.slice(S.pair.index);
+ const N=S.total=before+pair.length;
+ S.positions=Array.from({length:N},(_,id)=>({id}));
+ const steps=S.steps=Array.from({length:156},()=>[]);
+ S.machines=[];
+ for(const r of stages){
+  if(['push','fall','spring','launch'].includes(r.k)){
+   r.clock=Array(156);S.machines.push(r)
+  }
+ }
+ for(let q=0;q<6;q++){
+  let start=q*26;
+  function pass(slot,time,len,extra={}){
+   for(let t=0;t<len;t++){
+    let f=start+t;
+    steps[f%156].push({id:mod(6*floor(f/156)-q,N),slot,t:time+t,...extra})
+   }
+   start+=len
+  }
+  for(const r of stages){
+   const {s,k,trim}=r,n=r.spans[q],zero=start-trim;
+   let slot=s;
+   if(k==='fall'){
+    const ticks=n-(s.bounce.some(Boolean)?s.bounce.length-1:0);
+    slot={...s,ticks,curve:ticks===s.ticks?s.curve:gravityCurve(s.d,ticks)}
+   }
+   if(k==='push'&&n!==s.ticks)slot={...s,ticks:n,slide:stretchShot(s,n)};
+   if(!q){
+    s.cue=mod(zero,156);s.length=n;s.travel=slot.ticks;
+    if(k==='intake')s.store.epoch=start+n;
+    if(k==='gondola')S.devices.find(a=>a.path===s.path).epoch=start
+   }
+   if(k==='fall'){
+    r.land??=Array(156);
+    for(let dt=-4;dt<48;dt++){
+     const i=mod(start+slot.ticks+dt,156);
+     if(r.land[i]===undefined||dt<r.land[i])r.land[i]=dt
+    }
+   }
+   if(r.clock){
+    if(k==='spring'||k==='launch'){
+     for(let i=0;i<26;i++)r.clock[mod(zero+i,156)]={slot,t:i}
+    }else{
+     for(let i=-2;i<46;i++){
+      const f=mod(zero+i,156),old=r.clock[f];
+      if(!old||i<old.t)r.clock[f]={slot,t:i}
+     }
+    }
+   }
+   let wave;
+   if(s.store)wave=s.store.wave[mod(floor((start-s.store.epoch)/26),6)];
+   pass(slot,trim,n,{n,wave})
+  }
+  if(start!==(before+q)*26)throw Error('lost phase');
+  for(let slot of pair)pass(slot,0,26,{arrival:before+q})
+ }
+ for(let frame of steps)if(frame.length!==N||new Set(frame.map(e=>e.id)).size!==N)throw Error('non-bijective cycle')
+}
+function beatAt(S,f){
+ const frame=mod(f,156),cycle=floor(f/156);
+ S.joined=[];
+ for(const e of S.steps[frame]){
+  const b=S.positions[mod(e.id-6*cycle,S.total)],s=e.slot,t=e.t;
+  b.partner=-1;b.slot=s;b.group=1;b.x=s.x;b.y=s.y;b.now=t;
+  switch(s.k){
+   case 'gondola':case 'spring':case 'launch':
+    b.x=s.points[t].x;b.y=s.points[t].y;break;
+   case 'pair':pairStep(S,b,e.arrival,t);break;
+   case 'rack':case 'out':case 'intake':moveBank(s,b,e.wave,t,e.n);break;
+   case 'index':{
+    let u=lo(t,7);
+    if(s.d>7)u+=glide(s.d-7,t-7,e.n-7);
+    b.x+=s.dx*u;b.y+=s.dy*u;break
+   }
+   case 'push':b.x+=Math.sign(s.X-s.x)*s.slide[t];break;
+   case 'crane':{
+    const {hoist:h,run:r}=s;
+    b.x+=glide(s.span,t-h,r);
+    b.y-=glide(s.rise,t,h)-s.curve[clamp(t-h-r,0,s.curve.length-1)];break
+   }
+   case 'fall':case 'lower':{
+    b.y+=s.curve[lo(t,s.ticks)];
+    if(s.bounce&&t>=s.ticks){
+     b.y-=s.bounce[t-s.ticks]||0;
+     if(t===s.ticks&&s.d>=30&&s.bounce[1])b.y++
+    }
+    break
+   }
+   default:{
+    const d=s.k==='belt'&&e.n===s.ticks?lo(t*s.v,s.d):glide(s.d,t,e.n);
+    b[s.axis]+=Math.sign(s.axis==='x'?s.X-s.x:s.Y-s.y)*d
+   }
+  }
+ }
+ for(const {front,back} of S.joined){
+  S.positions[front].partner=back;S.positions[back].partner=front
+ }
+ return S.positions
+}
+function driveTransfer(S,f){
+ for(const r of S.machines){
+  const {slot:s,t}=r.clock[mod(f,156)],{x,y}=s;
+  if(s.points){drawVertical(S,{slot:s,now:t,y:s.points[t].y});continue}
+  if(s.k==='push'){
+   const dir=Math.sign(s.X-s.x),travel=s.slide[s.release],pull=[5,3,1][mode(S,'push')];
+   const extension=t<=0?hi(-4,2*t):t<=s.release?s.slide[t]:travel-distance(travel+4,t-s.release,pull);
+   const tip=x+(dir>0?-1:6)+dir*extension,base=x+(dir>0?-6:11);
+   for(let dy of [1,4])rect(lo(base,tip),y+dy,abs(tip-base)+1,1,2);
+   rect(tip,y-1,1,8,3);rect(tip-dir,y,1,6,1);
+   dot(tip-dir*2,y+2,2);dot(tip-dir*2,y+3,2)
+  }else{
+   const lip=t<0?lo(3,-2*t):clamp(s.curve[lo(t,s.ticks)]-7,0,3);
+   rect(x,y+7,lip,1,3);rect(x+6-lip,y+7,lip,1,3);
+   for(let i of [x-2,x+7]){rect(i,y+7,1,3,2);stamp(S,'fall',i-1,y+7)}
+   if(s.d>=30&&s.bounce?.[1]){
+    // A long chute can contain two parcels; the plate follows the arrival.
+    let age=r.land[mod(f,156)];
+    const stroke=age===0?1:age===1?-1:age<0&&age>=-3?-lo(2,4+age):0;
+    const deck=s.Y+6+stroke;
+    rect(x-1,s.Y+7,8,1,0);rect(x,deck,6,1,3);
+    for(const u of [x+1,x+4])rect(u,deck+1,1,s.Y+8-deck,2);
+    for(const u of [x-1,x+6])dot(u,s.Y+7)
+   }
+  }
+ }
+}
+
+// All positions use integer displacements. Only the terminal move may be shorter.
+function distance(d,t,n){
+ let speed=Math.ceil(d/n),steps=Math.ceil(d/speed);
+ return clamp((t-floor((n-steps)/2))*speed,0,d)
+}
+function bed(a,S){
+ let {x,y,X,Y,k,id}=a;
+ if(a.points){unitBed(a);return}
+ let l=lo(x,X),t=lo(y,Y),w=abs(X-x)+6,h=abs(Y-y)+6;
+ if(k==='pair'||k==='rack'||k==='intake'||k==='out')return;
+ if(y===Y){
+  if(k==='trolley'){
+   rect(l-5,y-12,w+10,1);rect(l-5,y-7,w+10,1);rect(l-4,y-3,w+8,1);
+   dash(l-4,y-5,w+9,[2,3,5][mode(S,'crane')],2);
+   for(let i of [l-5,l+w]){edge(i,y-10,5,7);dot(i+2,y-8)}
+   return
+  }
+  rect(l-1,y+7,w+2,1);
+  if(k==='queue'){
+   rect(l-1,y-2,w+2,1);const pitch=[7,5,3][mode(S,'queue')];teeth(l,y+8,w,3,pitch);
+   for(let i=0;i+3<=w;i+=pitch)stamp(S,'queue',l+i,y+8)
+  }else if(k==='push'){
+   let p=x+(X>x?-13:12);
+   edge(p,y-2,8,10);teeth(p+2,y,5,6,2);stamp(S,'push',p+2,y);
+   rect(p-1,y-3,10,1,2);rect(p-1,y+8,10,1,2);
+   rect(l,y+10,w,1,2);
+   for(let i=11;i<abs(X-x)-5;i+=10){
+    let u=x+2+Math.sign(X-x)*i;
+    dot(u,y+9,2);dot(u+Math.sign(X-x),y+8,2)
+   }
+  }else if(k==='belt'){
+   dash(l,y+10,w,3,2);if(id%2===0)rect(l,y+11,w,1,2)
+  }else{dash(l,y-3,w,[3,2,5][mode(S,'feed')]);dash(l,y+9,w,2,2);rect(l,y+11,w,1,2);
+   for(let i=0;i+4<=w;i+=4)stamp(S,'feed',l+i,y+9)}
+ }else{
+  if(k==='queue'||k==='slide'){
+   rect(x-2,t+6,1,h-12);rect(x+7,t+6,1,h-12);
+   if(k==='slide')vert(x+9,t+5,h-10,2,2)
+  }else if(k==='lift'||k==='return'){
+   rect(x-3,t+6,1,h-12,2);vert(x+9,t+7,h-13,[2,3,5][mode(S,'lift')],2);rect(x+8,t+7,1,h-13,2)
+  }else if(k==='fall'){
+   vert(x+8,t+8,h-12,3,2);if(id%2)rect(x-3,t+7,1,h-12,2)
+  }
+  if(k!=='hoist'&&k!=='lower')rect(x-2,t+h+1,10,1)
+ }
+}
+function binShell(o,S){
+ const {x,y,w,h,port,exit,left,right,bottom,top,rows}=o,end=x+w-1;
+ edge(x,y,w,h,2);edge(end-6,top-3,7,bottom-top+6);teeth(end-8,y,9,5,2);
+ for(let j=0;j<rows;j++){
+  let b=top+j*7,l=right+7+hi(...o.wave.map(w=>w.to));
+  rect(l,b,hi(0,end-l-1),1,2);rect(l,b+5,hi(0,end-l-1),1,2);
+  for(let k=1;k<5;k++)dash(l+1+k%2,b+k,end-l-5,2,2);
+  rect(end-3,b,3,6);rect(end-2,b+1,1,4,0);stamp(S,'rack',end-3,b)
+ }
+ rect(left-6,top+7,1,bottom-top-7);
+ dash(x+4,y+2,w-13,2);
+ rect(left-4,bottom+7,end-left+2,1);
+ teeth(x+10,port+12,hi(0,exit-x-13),hi(0,y+h-port-16),3,2)
+}
+function actuators(S,f){
+ driveTransfer(S,f);
+ for(let c of S.cells){
+   let {x,y,w,h,n}=c;
+   pad(x,y,w,h);
+   let pitch=floor(w/n);
+   for(let j=0;j<n;j++){
+     let cx=x+floor((w-(n-1)*pitch)/2)+j*pitch;
+     let phase=mod(f+floor(c.offset*S.clock.A/100)+round(j*S.clock.A/n),S.frames);
+     let t=mod(phase*(1+mode(S,'cell')),S.clock.A),pos=y+h-6-round((h-12)*(.5-.5*Math.cos(2*Math.PI*t/S.clock.A)));
+     rect(cx-3,pos,7,3,2);rect(cx-2,pos+1,5,1,0);stamp(S,'cell',cx-3,pos);
+     for(let xx of [cx-2,cx+2])rect(xx,pos+3,1,y+h-pos-4);
+     dash(cx-3,y+3,6,2,2)
+   }
+ }
+ for(let o of S.bins){
+  let {left,top,right,rows,bottom,x,y,exit}=o;
+  rackDrive(S,o,f-o.epoch);
+  let Y=bottom+9;
+  if(y+o.h-Y>3)dash(exit+10,Y,x+o.w-exit-15,2,2)
+ }
+ for(let a of S.devices)if(a.path)cableReturn(a,f-a.epoch);
+ for(let b of S.positions){
+  let s=b.slot,{x,y}=b;
+  if(!b.group)continue;
+  if(s.k==='gondola'){drawCabin(S,b);continue}
+  if(s.k==='lift'||s.k==='return'||s.k==='hoist'||s.k==='lower'){
+   rect(x,y+6,6,1,3);rect(x,y+7,6,1,2);if(s.k==='lift'||s.k==='return')stamp(S,'lift',x,y+6);
+   
+  }else if(s.k==='crane'||s.k==='trolley'){
+   let Y=s.high??s.y;
+   rect(x+2,Y-2,2,y-Y,2);edge(x-2,Y-7,10,5);rect(x+1,Y-5,4,1,3);stamp(S,'crane',x-2,Y-7);
+   rect(x-2,y-2,10,1,1);
+   // The unloaded carriage returns on the back rail and meets the next load.
+   const back=s.X+s.x-x,reach=s.k==='crane'?clamp(s.y-y,0,5):5;
+   edge(back-2,Y-7-reach,10,5);rect(back+1,Y-5-reach,4,1,3);stamp(S,'crane',back-2,Y-7-reach);
+   rect(back+2,Y-2-reach,2,y-Y,2);rect(back-2,y-2-reach,10,1);
+   if(s.k==='crane'&&s.y-y>=6)for(let i of [x-2,x+7])rect(i,y-1,1,5)
+  }
+ }
+}
+function render(S,f,verify=false,plain=false){
+ beatAt(S,f);
+ if(S.inspect)S.pins.length=S.fixedPins;
+ const v=mod(f,S.frames)/S.frames;
+ if(plain)buf.fill(0);else{buf.set(S.back);for(let o of S.dec)widget(o,v,S)}
+ for(let i=0;i<buf.length;i++)if(S.mask[i])buf[i]=0;
+ for(let a of S.lanes)if(a.k==='belt'){
+  let l=lo(a.x,a.X),w=abs(a.X-a.x)+6,stride=Math.sign(a.X-a.x),travel=a.speed*S.frames,
+      offset=mod(lo(mod(f,S.frames)*a.speed,travel-travel%a.pitch)*stride,a.pitch);
+  for(let i=l+offset;i<l+w-1;i+=a.pitch){dot(i,a.y+8,2);dot(i+stride,a.y+9,2);if(i+stride*2>=l&&i+stride*2<l+w)stamp(S,'belt',i,a.y+8,stride)}
+ }
+ for(let i=0;i<buf.length;i++){if(S.clear[i])buf[i]=0;else if(S.bed[i])buf[i]=S.bed[i]}
+ actuators(S,f);
+ pairHardware(S,f);
+ if(verify&&typeof verify==="object")checkPassage(S,f,verify);
+ for(let b of S.positions){
+  if(verify)for(let j=b.y;j<b.y+6;j++)for(let i=b.x;i<b.x+6;i++)if(buf[j*W+i])throw Error('occupied '+JSON.stringify([S.seed,S.kind,f,b.id,b.x,b.y,b.slot.k,i,j,buf[j*W+i]]));
+  if(b.partner<0)cargo(b.x,b.y,6,4)
+ }
+ for(const {x,y} of S.joined){
+   if(verify)for(let j=y;j<y+6;j++)for(let i=x;i<x+12;i++)if(buf[j*W+i])throw Error('joint collision');
+   edge(x,y,12,6,4)
+ }
+ if(S.flip)for(let i=0;i<H;i++)buf.subarray(i*W,i*W+W).reverse();
+ return buf
+}
+
+// GIF89a, fixed 16-entry indexed palette. Transparent unchanged pixels keep the last frame.
+function gifWriter(scale,theme){
+ const w=W*scale,h=H*scale,chunks=[],bytes=[],last=new Uint8Array(W*H).fill(255),delta=new Uint8Array(W*H),word=n=>bytes.push(n&255,n>>8),str=s=>{for(let ch of s)bytes.push(ch.charCodeAt(0))};
+ str('GIF89a');word(w);word(h);bytes.push(0xf3,0,0);
+ for(let c of lut[theme])bytes.push(c&255,c>>8&255,c>>16&255);
+ bytes.push(33,255,11);str('NETSCAPE2.0');bytes.push(3,1,0,0,0);
+ const table=new Int16Array(65536);
+ function frame(src){
+  for(let i=0;i<src.length;i++){
+   const c=(theme===1||theme===4)&&src[i]?1:src[i];
+   delta[i]=c===last[i]?15:c;last[i]=c
+  }
+  bytes.push(33,249,4,chunks.length?5:4,5,0,15,0,44);word(0);word(0);word(w);word(h);bytes.push(0,4);
+  let next=18,bits=5,acc=0,cnt=0,idx=bytes.length;bytes.push(0);table.fill(0);
+  function code(n){
+   acc|=n<<cnt;cnt+=bits;
+   while(cnt>=8){
+    if(bytes.length-idx>255){bytes[idx]=255;idx=bytes.length;bytes.push(0)}
+    bytes.push(acc&255);acc>>>=8;cnt-=8
+   }
+   if(next===(1<<bits)&&bits<12)bits++
+  }
+  code(16);let p=-1;
+  for(let y=0;y<h;y++){let row=Math.floor(y/scale)*W;
+   for(let x=0;x<w;x++){
+    let cc=delta[row+Math.floor(x/scale)];
+    if(p<0){p=cc;continue}
+    let k=p*16+cc,q=table[k];
+    if(q){p=q;continue}
+    code(p);
+    if(next<4096)table[k]=next++;
+    else{code(16);table.fill(0);bits=5;next=18}
+    p=cc;
+   }
+  }
+  code(p);code(17);
+  if(cnt){if(bytes.length-idx>255){bytes[idx]=255;idx=bytes.length;bytes.push(0)}bytes.push(acc&255)}
+  bytes[idx]=bytes.length-idx-1;bytes.push(0);chunks.push(Uint8Array.from(bytes));bytes.length=0
+ }
+ return {frame,finish(){chunks.push(Uint8Array.of(59));return new Blob(chunks,{type:'image/gif'})}}
+}
+
+const $=id=>document.getElementById(id),can=$('canvas'),ctx=can.getContext('2d',{alpha:false}),stage=$('stage'),modal=$('dlg');
+const ico={
+book:'M12 6C9 4 6 4 2 5V19C6 18 9 18 12 20Q17 17 22 19V5Q17 3 12 6V20',
+undo:'M8 4L3 9L8 14M3 9H14A6 6 0 0 1 14 21H10',
+redo:'M16 4L21 9L16 14M21 9H10A6 6 0 0 0 10 21H14',
+help:'M21 12A9 9 0 1 1 3 12A9 9 0 1 1 21 12M9 9A3 3 0 1 1 13 12L12 13V14M12 17h.1',star:'M12 2L15 8L22 9L17 14L18 21L12 18L6 21L7 14L2 9L9 8Z',
+save:'M4 3H17L21 7V21H4Z M8 3V10H16V3M8 21V15H17V21',down:'M12 3V15M7 10L12 15L17 10M4 15V20H20V15',open:'M3 6H10L12 8H21V19H3Z M3 11H21',dice:'M4 3H20Q21 3 21 4V20Q21 21 20 21H4Q3 21 3 20V4Q3 3 4 3ZM7 7H8V8H7ZM12 12H13V13H12ZM16 16H17V17H16Z',gallery:'M3 3H10V10H3ZM14 3H21V10H14ZM3 14H10V21H3ZM14 14H21V21H14Z',
+prev:'M15 5L8 12L15 19',next:'M9 5L16 12L9 19',minus:'M5 12H19',plus:'M5 12H19M12 5V19',fit:'M3 5H21V19H3ZM7 12H17M9 10L7 12L9 14M15 10L17 12L15 14',full:'M9 4H4V9M15 4H20V9M4 15V20H9M20 15V20H15',back:'M6 5V19M18 6L9 12L18 18Z',ahead:'M18 5V19M6 6L15 12L6 18Z',play:'M6 4V20L20 12Z',pause:'M6 5H10V19H6ZM14 5H18V19H14Z',reset:'M4 11A8 8 0 1 1 6 18M4 5V11H10',close:'M6 6L18 18M6 18L18 6'
+};
+function icon(n){return '<svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" fill="'+(['play','pause','ahead','back'].includes(n)?'currentColor':'none')+'" aria-hidden="true"><path d="'+ico[n]+'"/></svg>'}
+for(let b of document.querySelectorAll('[data-i]')){b.insertAdjacentHTML('afterbegin',icon(b.dataset.i));if(b.title)b.setAttribute('aria-label',b.title)}
+const init={seed:1029,theme:1};
+let cfg={...init},S,fr=0,lap=0,routeVisible=false,tracked=-1,running=true,then=0,acc=0,previous=[],next=[],saved=[],zoom=1,auto=true,dx=0,dy=0,hold=null,noteId;
+function note(msg){$('msg').textContent=msg;$('msg').hidden=false;clearTimeout(noteId);noteId=setTimeout(()=>$('msg').hidden=true,2400)}
+function clean(o){
+ if(!Number.isInteger(o?.seed)||o.seed<0||o.seed>999999999)throw Error();
+ const theme=o.theme??init.theme;
+ if(!Number.isInteger(theme)||theme<0||theme>=themes.length)throw Error();
+ const edits=cleanParts(o.edits);
+ return edits?{seed:o.seed,theme,edits}:{seed:o.seed,theme}
+}
+// Migrate just the seed and palette. Older favourites are left intact.
+const prefix='kiko.gen6.';
+function stored(key){
+ try{return JSON.parse(localStorage.getItem(prefix+key)??localStorage.getItem('kiko.gen2.'+key)??'null')}catch{return null}
+}
+try{cfg=clean(stored('cfg'))}catch{}
+const favourites=stored('list');
+if(Array.isArray(favourites))for(const item of favourites){
+ try{const entry=clean(item);if(!saved.some(s=>isEqual(s,entry)))saved.push(entry)}catch{}
+}
+function store(){try{localStorage.setItem(prefix+'cfg',JSON.stringify(cfg));localStorage.setItem(prefix+'list',JSON.stringify(saved));return true}catch{return false}}
+function randomSeed(){return crypto.getRandomValues(new Uint32Array(1))[0]%1000000000}
+function colorRange(el){el.style.setProperty('--pos',100*(+el.value-el.min)/(el.max-el.min)+'%')}
+const mini=document.createElement('canvas');mini.width=W;mini.height=H;
+const mc=mini.getContext('2d',{alpha:false}),im=mc.createImageData(W,H),px=new Uint32Array(im.data.buffer);
+// Preview only. Mark the directed centreline from the same lanes used for motion.
+function routeInk(s){
+ const points=[];
+ function point(x,y,arrow=false){
+  points.push([y*W+(s.flip?W-1-x:x),arrow])
+ }
+ for(let a of s.lanes){
+  if(a.points){
+   const path=a.path||a.points;
+   for(let j=0;j<path.length-1;j++){
+    const p=path[j],q=path[j+1],len=hi(1,abs(q.x-p.x),abs(q.y-p.y));
+    for(let i=0;i<=len;i++)point(mix(p.x,q.x,i/len)+2,mix(p.y,q.y,i/len)+2)
+   }
+   const mid=path[floor(path.length*.5)];
+   if(a.path){
+    for(let h=0;h<3;h++)for(let v of [-h,h])point(mid.x+2-h*a.dir,mid.y+2+v,true)
+   }else{
+    const sign=Math.sign(a.Y-a.y);
+    for(let h=0;h<3;h++)for(let v of [-h,h])point(a.x+2+v,floor((a.y+a.Y)/2)+2-h*sign,true)
+   }
+   continue
+  }
+  let dx=Math.sign(a.X-a.x),dy=Math.sign(a.Y-a.y),d=abs(a.X-a.x)+abs(a.Y-a.y);
+  for(let i=0;i<=d;i++)point(a.x+2+i*dx,a.y+2+i*dy);
+  if(d<12)continue;
+  let count=Math.ceil(d/54);
+  for(let j=0;j<count;j++){
+   let t=round(d*(j+.5)/count)+1;
+   for(let r=0;r<=2;r++)for(let off of [-r,r])
+    point(a.x+2+(t-r)*dx+off*dy,a.y+2+(t-r)*dy+off*dx,true)
+  }
+ }
+ return points
+}
+function raster(s,f){
+ const src=render(s,f),map=lut[s.theme];for(let i=0;i<src.length;i++)px[i]=map[src[i]];
+ if(s===S&&routeVisible){
+  s.ink??=routeInk(s);
+  for(let [i,arrow] of s.ink){
+   if(s.theme!==4)px[i]=arrow?0xffceff85:0xffa6c235;
+   else if(arrow||(i%W+floor(i/W))%3===0)px[i]=map[1]
+  }
+ }
+ if(s===S&&tracked>=0){
+  const b=s.positions[tracked],fused=b.partner>=0;
+  const width=fused?12:6,l=fused?lo(b.x,s.positions[b.partner].x):b.x;
+  const x=s.flip?W-width-l:l,selected=s.flip?W-6-b.x:b.x;
+  for(let j=0;j<6;j++)for(let i=0;i<width;i++){
+   const own=x+i>=selected&&x+i<selected+6;
+   const border=!j||!i||i===width-1||j===5;
+   px[(b.y+j)*W+x+i]=s.theme===4?map[border||own?1:0]:(border?(own?0xff408aff:0xff8fdefa):0xff15265f)
+  }
+ }
+ mc.putImageData(im,0,0)
+}
+function paint(){
+ raster(S,fr+lap*S.frames);
+ $('track').setAttribute('aria-pressed',tracked>=0);
+ const companion=tracked>=0?S.positions[tracked].partner:-1;
+ let detail='';
+ if(companion>=0){
+  const age=S.positions[tracked].age;
+  const stage=age>=S.pair.split-5?'分解台':age<52?'合体プレス':({kick:'ピストン',belt:'コンベア',die:'加工プレス',jack:'昇降台',drop:'落下',feed:'送り台',elevator:'リフト'})[S.pair.path[age].k];
+  detail='　#'+(companion+1)+' と合体中　／　'+stage
+ }
+ $('counts').textContent='単体換算 '+S.total+' 個　1周 '+(S.total*S.clock.A/20).toFixed(1)+' 秒'+detail;
+ $('track').textContent=tracked<0?'追跡':'追跡 #'+(tracked+1);
+ ctx.imageSmoothingEnabled=false;ctx.fillStyle=S.theme===4?'#ffffff':'#101215';ctx.fillRect(0,0,can.width,can.height);ctx.drawImage(mini,0,0,W*zoom,H*zoom);
+ $('scrub').value=fr;colorRange($('scrub'));$('time').textContent=(fr/20).toFixed(2)+'s';$('frame').textContent='F '+String(fr).padStart(3,'0')+' / '+(S.frames-1)
+}
+function resize(){
+ const r=stage.getBoundingClientRect(),d=devicePixelRatio||1;
+ let q=1;for(let j=1;j<=10;j++)if(abs(d*j-round(d*j))<.00001){q=round(d*j);break}
+ if(auto){zoom=hi(1,floor(lo((r.width-14)*d/W,(r.height-14)*d/H)));dx=dy=0}
+ const w=Math.ceil(W*zoom/q)*q,h=Math.ceil(H*zoom/q)*q,align=x=>round(x/q)*q;
+ const mx=hi(0,(w-r.width*d)/2+10),my=hi(0,(h-r.height*d)/2+10);
+ dx=clamp(dx,-mx,mx);dy=clamp(dy,-my,my);
+ can.width=w;can.height=h;can.style.width=w/d+'px';can.style.height=h/d+'px';
+ can.style.left=align((r.x+r.width/2)*d-w/2+dx)/d-r.x+'px';
+ can.style.top=align((r.y+r.height/2)*d-h/2+dy)/d-r.y+'px';
+ stage.style.cursor=mx+my>0?'grab':'default';$('scale').textContent=zoom+'×';$('minus').disabled=zoom<=1;$('plus').disabled=zoom>=10;paint()
+}
+function play(on){
+ running=on;then=performance.now();acc=0;$('play').innerHTML=icon(running?'pause':'play');$('play').setAttribute('aria-label',running?'一時停止':'再生');document.querySelector('.lamp').classList.toggle('off',!running)
+}
+function tick(t){
+ if(running&&!$('book').open&&!modal.open&&!document.hidden){
+  acc+=clamp(t-then,0,200)*+$('speed').value;
+  if(acc>=50){let total=fr+floor(acc/50);lap+=floor(total/S.frames);fr=mod(total,S.frames);acc%=50;paint()}
+ }
+ then=t;requestAnimationFrame(tick)
+}
+const themeNames=['ミント','白黒','蛍光管','琥珀','紙'];
+for(let i of [1,4,0,2,3]){
+ let b=document.createElement('button'),p=themes[i];b.dataset.col=i;b.title=themeNames[i];b.setAttribute('aria-label',themeNames[i]);b.innerHTML='<i class="sw" style="background:linear-gradient(90deg,#'+p[0]+' 50%,#'+p[4]+' 50%)"></i>'+themeNames[i];b.onclick=()=>change({theme:i},false);$('themes').append(b)
+}
+function isEqual(a,b){return JSON.stringify(a)===JSON.stringify(b)}
+function sync(){
+ $('seed').value=cfg.seed;
+ $('scrub').max=S.frames-1;$('total').textContent=(S.frames/20).toFixed(2)+'s';
+
+ $('fav').classList.toggle('lit',saved.some(c=>isEqual(c,cfg)));$('prev').disabled=!previous.length;$('next').disabled=!next.length;
+ document.querySelectorAll('[data-col]').forEach(b=>{
+  let active=+b.dataset.col===cfg.theme;b.classList.toggle('on',active);b.setAttribute('aria-pressed',active)
+ });
+}
+function rebuild(c,start=true){
+ const nextConfig=clean(c),changed=nextConfig.seed!==cfg.seed;
+ cfg=nextConfig;
+ if(changed||!isEqual(S.edits,cfg.edits||null))S=generate(cfg);else S.theme=cfg.theme;
+ if(changed||start){lap=fr=0;if(tracked>=0)pickFirst()}
+ sync();paint();store()
+}
+function checkpoint(c){previous.push({...c});if(previous.length>100)previous.shift();next=[]}
+function change(p,start=true){let d=clean({...cfg,...p});if(isEqual(cfg,d))return;checkpoint(cfg);rebuild(d,start)}
+function historyMove(a,b){if(!a.length)return;b.push({...cfg});rebuild(a.pop())}
+$('prev').onclick=()=>historyMove(previous,next);$('next').onclick=()=>historyMove(next,previous);
+$('seed').onchange=e=>{change({seed:clamp(round(+e.target.value||0),0,999999999)});sync()};
+$('restore').onclick=()=>{change({...init,edits:null});lap=fr=0;paint()};
+$('generate').onclick=()=>{change({seed:randomSeed()});play(true)};
+$('fav').onclick=()=>{
+ let n=saved.findIndex(o=>isEqual(cfg,o));
+ if(n<0)saved.unshift({...cfg});else saved.splice(n,1);
+ sync();const ok=store();note(ok?(n<0?'お気に入りに追加しました':'お気に入りから外しました'):'ブラウザに保存できません。設定ファイルを保存してください')
+};
+$('play').onclick=()=>play(!running);
+function seek(f){play(false);lap+=floor(f/S.frames);fr=mod(f,S.frames);paint()}
+$('reset').onclick=()=>{lap=0;seek(0)};$('back').onclick=()=>seek(fr-1);$('ahead').onclick=()=>seek(fr+1);$('scrub').oninput=e=>seek(+e.target.value);
+function zoomBy(n){auto=false;zoom=clamp(zoom+n,1,10);resize()}
+$('plus').onclick=()=>zoomBy(1);$('minus').onclick=()=>zoomBy(-1);$('fit').onclick=()=>{auto=true;resize()};
+$('full').onclick=()=>{document.body.classList.toggle('full');auto=true;resize()};
+stage.onpointerdown=e=>{if(e.button!==0)return;stage.setPointerCapture(e.pointerId);hold=[e.clientX,e.clientY,dx,dy]};
+stage.onpointermove=e=>{if(!hold)return;let [x,y,a,b]=hold;dx=a+(e.clientX-x)*devicePixelRatio;dy=b+(e.clientY-y)*devicePixelRatio;auto=false;resize()};
+$('route').onclick=()=>{
+ routeVisible=!routeVisible;
+ $('route').setAttribute('aria-pressed',routeVisible);paint()
+};
+function pickFirst(){
+ beatAt(S,fr+lap*S.frames);
+ const pair=S.positions.filter(b=>b.slot.k==='pair'&&b.front);
+ tracked=pair.sort((a,b)=>abs(a.age-45)-abs(b.age-45))[0].id
+}
+$('track').onclick=()=>{
+ if(tracked>=0)tracked=-1;
+ else{pickFirst();note('矩形をクリックすると追跡対象を変更できます')}
+ paint()
+};
+stage.onpointercancel=()=>hold=null;
+stage.onpointerup=e=>{
+ const click=hold&&Math.hypot(e.clientX-hold[0],e.clientY-hold[1])<4;hold=null;
+ if(!click)return;
+ let r=can.getBoundingClientRect(),x=floor((e.clientX-r.left)*can.width/(r.width*zoom)),y=floor((e.clientY-r.top)*can.height/(r.height*zoom));
+ if(S.flip)x=W-1-x;
+ beatAt(S,fr+lap*S.frames);
+ let b=S.positions.find(b=>x>=b.x&&x<b.x+6&&y>=b.y&&y<b.y+6);
+ if(b){tracked=b.id===tracked?-1:b.id;paint()}
+};
+stage.ondblclick=()=>$('fit').click();stage.onwheel=e=>{if(e.ctrlKey)return;e.preventDefault();zoomBy(e.deltaY>0?-1:1)};
+function popup(name,body,wide=false){
+ modal.classList.toggle('large',wide);modal.innerHTML='<div class="between"><h2>'+name+'</h2><button class="square" id="close" title="閉じる">'+icon('close')+'</button></div>'+body;
+ $('close').onclick=()=>modal.close();if(!modal.open)modal.showModal()
+}
+function gallery(favorite){
+ popup(favorite?'お気に入り':'6 案を比較', '<p>'+(favorite?'このブラウザに保存した機械です。':'異なるシードで生成した機械です。')+' カーソルを重ねて再生、クリックで開きます。</p><div id="cards"></div>'+(favorite?'':'<div class="row end"><button class="hot" id="again">別の 6 案を生成</button></div>'),true);
+ const list=favorite?saved:Array.from({length:6},()=>({...cfg,seed:randomSeed()}));
+ if(!list.length)$('cards').textContent='★ ボタンで好きな案を保存できます。';
+ if(!favorite)$('again').onclick=()=>gallery(false);
+ list.forEach((c,i)=>{
+  let item=generate(c);raster(item,round(item.frames*.18));
+  let card=document.createElement('div');card.className='card';
+  card.innerHTML='<button class="pick"><img alt="シード '+c.seed+'" src="'+mini.toDataURL()+'"></button><div class="between"><span>'+item.total+' 個　<small class="mono">#'+c.seed+'</small></span>'+(favorite?'<button title="お気に入りから外す" class="square">'+icon('close')+'</button>':'')+'</div>';
+  let handle;
+  card.onpointerenter=()=>{
+   if(handle)return;const start=performance.now(),img=card.querySelector('img'),pr=document.createElement('canvas');pr.width=W;pr.height=H;pr.style.cssText='width:100%;image-rendering:pixelated;display:block';img.replaceWith(pr);
+   const pc=pr.getContext('2d');
+   function loop(){if(!pr.isConnected||!modal.open||!card.matches(':hover')){clearInterval(handle);handle=null;pr.replaceWith(img);return}
+    raster(item,round(item.frames*.18)+floor((performance.now()-start)/50));pc.drawImage(mini,0,0)}
+   handle=setInterval(loop,50);loop()
+  };
+  card.firstChild.onclick=()=>{modal.close();change({edits:null,...c});play(true)};
+  if(favorite)card.querySelector('.square').onclick=()=>{saved.splice(i,1);store();sync();gallery(true)};
+  $('cards').append(card)
+ })
+}
+$('variants').onclick=()=>gallery(false);$('stars').onclick=()=>gallery(true);
+$('how').onclick=()=>popup('KIKO 12 の使い方','<p><b>機構図鑑</b>　図鑑または B キーで各機構の動きを確認できます。ドットと動作を編集して「変更を適用」を押すと、同じ種類の機構すべてに反映されます。変更内容は次の生成や設定ファイルにも引き継がれます。</p><p><b>生成</b>　「新しく生成」または G キーで機械を作ります。「6 案を比較」でサムネイルから選べます。シード欄の左右の矢印で以前の設定に戻れます。</p><p><b>シードと配色</b>　同じシードからはいつも同じ機械が生まれます。配色を変えても配置や動きは変わりません。以前の設定からはシードと配色を読み込みます。</p><p><b>動作</b>　各矩形は整数ピクセル単位で進みます。集積槽は中央の段から上下へ順に動き、次の段の端が空くと1個ずつ降ろします。空いている区間へは到着後すぐに進みます。個々の荷に合わせて、落下や滑走にかけるコマ数が変わります。すべての矩形は同じ閉じた経路を巡ります。ベルトは一定速度で運び、ピストンは短いストロークで打ち出します。矩形はピストンから離れると滑りながら減速します。ゴンドラは斜面に沿って進み、発射台は上段へ打ち上げ、反発バネは落下の勢いで矩形を跳ね返します。上部の「1周」は矩形が元の場所へ戻る平均時間です。GIF のループ時間は機械全体の見た目が繰り返す周期です。</p><p><b>合体と分解</b>　前の矩形が後ろの1個を待ち、プレスが2個を1本につなぎます。長方形のままピストン、ベルト、加工プレスを経てリフトで上がります。上部の分解台で2個に戻り、元の順に出ていきます。上部の個数は合体中の1本を2個として数えています。</p><p><b>追跡</b>　「経路」または R キーで循環経路と進行方向を表示できます。「追跡」または T キーで合体区間の先頭を追います。「紙」では追跡対象を黒く塗りつぶします。他の配色では合体中の選んだ側が橙、相手側が黄になります。矩形をクリックすると対象を変えられます。ループをまたいで同じ個体を追えます。もう一度クリックするか T キーで解除します。経路と追跡表示は GIF に残りません。</p><p><b>表示</b>　スペースで再生・停止、左右キーでコマ送り、F でプレビューを広げます。拡大時には画面をドラッグできます。倍率と再生速度はプレビュー専用です。</p><p><b>保存</b>　★ はこのブラウザのお気に入りです。設定を JSON で保存すると別の端末でも再現できます。GIF は整数倍、20 fps、無限ループで書き出します。</p>');
+function download(bytes,ext,mime){
+ let u=URL.createObjectURL(new Blob([bytes],{type:mime})),a=document.createElement('a');a.href=u;a.download='KIKO-'+cfg.seed+ext;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000)
+}
+$('saveFile').onclick=()=>download(JSON.stringify({version:12,...cfg},null,2),'.kiko.json','application/json');
+$('loadFile').onclick=()=>{$('file').value='';$('file').click()};
+$('file').onchange=async()=>{try{let f=$('file').files[0];if(!f)return;if(f.size>100000)throw Error();const input=JSON.parse(await f.text());change({edits:null,...clean(input)});note(input.version>=8?'設定を読み込みました':'旧設定からシードと配色を読み込みました')}catch{note('KIKO 02〜12 の設定 JSON を選択してください')}};
+$('export').onclick=()=>{
+ popup('GIF 書き出し','<p>'+'シード #'+S.seed+'　／　'+themeNames[cfg.theme]+'<br>'+S.frames+' コマ　・　20 fps　・　'+(S.frames/20).toFixed(1)+' 秒</p><label>出力サイズ<select id="factor">'+[1,2,3,4].map(n=>'<option value="'+n+'" '+(n===3?'selected':'')+'>'+n+'×　'+W*n+' × '+H*n+' px</option>').join('')+'</select></label><p>補間なし・無限ループ。表示倍率、再生速度、経路と追跡表示は反映されません。</p><progress hidden id="progress"></progress><div class="row end"><button id="cancel">キャンセル</button><button class="hot" id="create">'+icon('down')+' GIF を保存</button></div>');
+ const prog=$('progress');$('cancel').onclick=()=>modal.close();
+ $('create').onclick=async()=>{
+  $('create').disabled=true;$('factor').disabled=true;prog.hidden=false;prog.max=S.frames;prog.value=0;
+  try{
+   const gif=gifWriter(+$('factor').value,S.theme),s=S;
+   for(let i=0;i<s.frames;i++){
+    if(!modal.open||!prog.isConnected)return;
+    gif.frame(render(s,i));prog.value=i+1;
+    if(i%3===0)await new Promise(r=>setTimeout(r,0))
+   }
+   if(modal.open&&prog.isConnected){download(gif.finish(),'.gif','image/gif');modal.close();note('GIF を書き出しました')}
+  }catch{modal.close();note('書き出せませんでした。倍率を下げてください。')}
+ }
+};
+document.addEventListener('keydown',e=>{
+ if($('book').open||modal.open||e.ctrlKey||e.altKey||e.metaKey)return;
+ if(e.target.matches('input[type=number],select')){if(e.key==='Enter')e.target.blur();return}
+ let act=({b:'atlas',r:'route',t:'track',g:'generate',' ':'play',arrowleft:'back',arrowright:'ahead',f:'full',escape:document.body.classList.contains('full')?'full':null})[e.key.toLowerCase()];
+ if(act){e.preventDefault();$(act).click()}
+});
+S=generate(cfg);sync();resize();play(true);new ResizeObserver(resize).observe(stage);window.addEventListener('resize',resize);requestAnimationFrame(tick);
+
+
+// Index the actual generated lanes, with frame cues from the same motion tables.
+function inventory(M){
+ const items={},m=M.pair,slots=M.tracks[0].slots;
+ function add(k,l,t,r,b,cues,tx=(l+r)/2,ty=(t+b)/2){
+  l=hi(0,l);r=lo(W,r);t=hi(0,t);b=lo(H,b);
+  (items[k]??=[]).push({x:M.flip?W-r:l,y:t,w:r-l,h:b-t,tx:round(M.flip?W-tx:tx),ty:round(ty),cues:cues.map(([name,f])=>[name,mod(round(f),M.frames)])})
+ }
+ for(let a of M.lanes){
+  const {x,y,X,Y,k}=a,l=lo(x,X),r=hi(x,X),t=lo(y,Y),b=hi(y,Y);
+  if(a.points){
+   const dock=slots.find(q=>q.points===a.points);
+   add(k,l-7,a.top-1,r+13,a.bottom+1,a.cues.map(([label,f])=>[label,dock.cue+f]),x+3,k==='gondola'?y-6:k==='spring'?Y+15:y+7);
+   continue
+  }
+  const s=slots.find(q=>q.x===x&&q.y===y&&q.k===k);
+  const u=s?.cue??0,n=k==='fall'?s.travel:s?.length??0;
+  const move=[['受取',u],['搬送',u+n/2],['受渡',u+n]];
+  if(k==='belt'||k==='feed')add(k,l-3,y-5,r+9,y+14,move,x+3,y+5);
+  if(k==='queue'){
+   const start=slots.find(q=>q.k==='index'&&q.x===x&&q.y===y).cue;
+   add(k,l-3,t-5,r+9,b+14,[['到着',start],['送り',start+3],['整列',start+7]])
+  }
+  if(k==='push')add(k,l-(x<X?16:3),y-6,r+(x>X?21:9),y+14,[['接触',u],['強打',u+2],['滑走',u+floor(n*.6)],['停止',u+n]],x+3,y+3);
+  if(k==='fall')add(k,x-6,y-3,x+12,Y+10,[['開放',u],['着地',u+n],['反発',u+n+2]],x+3,y+5);
+  if(k==='lift'||k==='return')add('lift',x-6,Y-2,x+13,y+11,move,x+3,y+4);
+  if(k==='trolley'){
+   const q=M.lanes[M.lanes.indexOf(a)-1],c=slots.find(i=>i.k==='crane'&&i.x===x&&i.high===y);
+   const up=c?c.cue+c.hoist:u;
+   const lower=slots.find(q=>q.k==='lower'&&q.x===X&&q.y===y);
+   add('crane',x-7,y-15,X+13,q.y+10,[['吊上げ',c?c.cue:slots.find(a=>a.k==='hoist'&&a.x===x&&a.y===q.y).cue],['横行',up+(c?c.run:n)/2],['下降',c?up+c.run:lower.cue]],x+3,y)
+  }
+ }
+ for(let o of M.bins){
+  const w=o.wave[0].rows,c=w[o.rows>>1];
+  add('rack',o.x-2,o.y-2,o.x+o.w+2,o.y+o.h+1,[['中央が始動',c.start+1],['上下へ波及',c.end],['端の送り',w[0].end],['段落ち',w[0].drop+3]].map(([label,f])=>[label,o.epoch+f]),o.right-7,o.top+8)
+ }
+ const {R,J,Y,L,H0,T,split}=m;
+ add('merge',J-12,Y-21,R+9,Y+15,[['待合せ',36],['接近',42],['合体',47],['送り出し',55]],J+6,Y);
+ add('split',L-10,H0-14,L+20,H0+18,[['固定',split],['分離',split+2],['先発',split+7],['後発',split+20]],L+6,H0+3);
+ for(let a of m.stages){
+  const {x,y,X,Y,start:u,stop:e,k}=a;
+  const move=[['受取',u],['搬送',(u+e)/2],['受渡',e]];
+  if(k==='kick')add('kick',X-3,y-6,x+22,y+15,[['押出',u],['解放',u+m.shot.release],['滑走',u+5]],x+10,y+4);
+  if(k==='belt'||k==='feed')add(k==='belt'?'wide':'transfer',X-2,y-5,x+14,y+15,move,x+2,y+5);
+  if(k==='drop'){
+   const impact=u+a.curve.indexOf(Y-y);
+   add('drop',x-6,y-4,x+18,Y+15,[['落下',u],['着地',impact],['反発',impact+2]])
+  }
+  if(k==='jack'||k==='elevator')add(k,x-8,Y-3,x+19,y+12,move,x+6,y+4)
+ }
+ for(let a of M.presses)add('die',a.x-9,a.top-2,a.x+21,a.y+15,[['下降',a.arrival-4],['加工',a.arrival+1],['上昇',a.arrival+6]],a.x+6,a.y-3);
+ const phases=[['始点',0],['39 コマ',39],['78 コマ',78]];
+ for(let c of M.cells)add('cell',c.x-1,c.y-1,c.x+c.w+1,c.y+c.h+1,[['起点',0],['6 コマ',6],['13 コマ',13]]);
+ for(let o of M.dec){
+  let ok=true;
+  for(let j=o.y;j<o.y+o.h&&ok;j++)for(let i=o.x;i<o.x+o.w;i++)if(M.mask[j*W+i]){ok=false;break}
+  if(ok)add(o.m,o.x-1,o.y-1,o.x+o.w+1,o.y+o.h+1,phases)
+ }
+ return items
+}
+const book=$('book');
+let lastPart='gondola';
+function openBook(){
+ const index=inventory(S),samples={},thumb={},initial=cfg.edits||{};
+ let edits=initial,undo=[],redo=[],d,unit,source,machine,origin,demo,id=0,pen=1;
+ let frame=0,playing=true,compare=false,whole=false,pinned=false,request,stampTime=0,elapsed=0,stroke=null;
+ const num=i=>String(i).padStart(2,'0'),keys=Object.keys(parts);
+ const button=(name,key,label)=>'<button class="square" id="'+name+'" aria-label="'+label+'" title="'+label+'">'+icon(key)+'</button>';
+ book.innerHTML=`
+ <div class="bkTop"><div class="row">${icon('book')}<h2>機構図鑑</h2><span class="bkNum">${keys.length} 種</span></div>
+ <span class="spacer"></span><small id="bkStatus"></small>
+ <button class="hot" id="bkApply">変更を適用</button>${button('bkClose','close','閉じる')}</div>
+ <div class="bkLayout">
+ <div class="bkSide"><div id="bkIndex"></div></div>
+ <select id="bkJump" aria-label="機構を選択"></select>
+ <div class="bkMain">
+  <div class="between bkIntro"><div><div class="bkTag" id="bkGroup"></div><h2 id="bkName"></h2></div>
+  <div class="row" id="bkInstances">${button('bkLast','prev','前の設置箇所')}<span class="mono" id="bkPlace"></span>${button('bkNext','next','次の設置箇所')}</div></div>
+  <div class="between bkBar"><div class="bkSwitch"><button id="bkDetail">拡大</button><button id="bkAll">機械全体</button></div><button id="bkPin" class="outline" aria-pressed="false">部品位置</button><small id="bkSource"></small></div>
+  <div id="bkView"><canvas id="bkCanvas" aria-label="機構の動作プレビュー"></canvas><i id="bkBox" hidden></i><div id="bkPins"></div><small id="bkScale"></small></div>
+  <div class="bkTransport">${button('bkBack','back','1コマ戻る')}${button('bkPlay','pause','再生 / 停止')}${button('bkAhead','ahead','1コマ進む')}
+   <input id="bkRange" type="range" aria-label="図鑑の再生位置" min="0" max="155" value="0"><output id="bkFrame"></output>
+   <select id="bkSpeed" aria-label="図鑑の再生速度"><option value=".25">0.25×</option><option value=".5" selected>0.5×</option><option value="1">1×</option><option value="2">2×</option></select></div>
+  <div class="bkInfo"><div id="bkCues"></div><p id="bkAbout"></p></div>
+ </div>
+ <div class="bkEdit">
+  <div class="between"><h2>部品を編集</h2><div class="row">${button('bkUndo','undo','元に戻す')}${button('bkRedo','redo','やり直す')}</div></div>
+  <div class="bkLabel" id="bkControl"></div><div id="bkModes" class="bkSwitch"></div>
+  <div class="between bkLabel"><b id="bkTile"></b><small id="bkSize" class="mono"></small></div>
+  <div class="bkGrid"><canvas id="bkPixels" tabindex="0" aria-label="ドット編集"></canvas></div>
+  <div class="row" id="bkInks"></div>
+  <small class="bkHint" id="bkHint"></small>
+  <div class="row bkTools"><button id="bkMirror" class="outline">左右反転</button><button id="bkInvert" class="outline">明暗反転</button><button id="bkClean" class="outline">消去</button></div>
+  <div class="bkEnd"><button id="bkCompare" class="outline">原型と比較</button><button id="bkReset">この機構を初期化</button></div>
+  <small>変更は同じ種類の全箇所と、次に生成する機械にも適用されます。</small>
+  <div class="bkCheck"><button class="outline" id="bkCheck">動作を検査</button><small id="bkResult" aria-live="polite"></small></div>
+ </div></div>
+ <div id="bkAsk" hidden>未適用の編集を破棄しますか？<div class="row"><button class="outline" id="bkStay">編集を続ける</button><button id="bkDiscard">破棄して閉じる</button></div></div>`;
+ function sample(k){
+  if(index[k])return {seed:cfg.seed,list:index[k]};
+  for(const seed of [parts[k].seed,1029,0,1,4,7,8,12,13,20]){
+   const list=(samples[seed]??=inventory(generate({...cfg,seed})))[k];
+   if(list?.length)return {seed,list}
+  }
+  throw Error('No specimen for '+k)
+ }
+ const canvas=$('bkCanvas'),view=$('bkView'),grid=$('bkPixels'),g=grid.getContext('2d'),inks=themes[cfg.theme];
+ function drawTile(){
+  const p=edits[d.k]?.p||d.p;
+  const size=lo(36,floor(($('bkPixels').parentNode.clientWidth-14)/d.w),floor(141/d.h));
+  const ratio=devicePixelRatio||1,step=hi(2,floor(size*ratio));
+  grid.width=step*d.w+1;grid.height=step*d.h+1;
+  grid.style.width=grid.width/ratio+'px';grid.style.height=grid.height/ratio+'px';
+  g.fillStyle='#474c54';g.fillRect(0,0,grid.width,grid.height);
+  for(let i=0;i<p.length;i++){g.fillStyle='#'+inks[+p[i]];g.fillRect(i%d.w*step+1,floor(i/d.w)*step+1,step-1,step-1)}
+ }
+ function active(el,on){el.setAttribute('aria-pressed',on)}
+ function state(){
+  const dirty=!isEqual(edits,initial);
+  $('bkApply').disabled=!dirty;$('bkStatus').textContent=dirty?'未適用の変更あり':'';
+  $('bkUndo').disabled=!undo.length;$('bkRedo').disabled=!redo.length;
+  $('bkReset').disabled=!edits[d.k];$('bkCompare').disabled=!edits[d.k];
+  $('bkCompare').textContent=compare?'編集中に戻る':'原型と比較';active($('bkCompare'),compare);
+  for(let b of $('bkIndex').querySelectorAll('button')){
+   active(b,b.dataset.part===d.k);b.classList.toggle('bkChanged',!!edits[b.dataset.part])
+  }
+  for(let [i,b] of Array.from($('bkModes').children).entries())active(b,i===(edits[d.k]?.v||0));
+  for(let b of $('bkInks').children)active(b,+b.dataset.ink===pen);
+  drawTile()
+ }
+ function marks(M){
+  return M.pins.filter(p=>p.x>=unit.x&&p.x+p.w<=unit.x+unit.w&&p.y>=unit.y&&p.y+p.h<=unit.y+unit.h)
+ }
+ function preview(){
+  const M=compare?origin:machine;
+  const area=whole?{x:0,y:0,w:W,h:H}:unit;
+  const ratio=devicePixelRatio||1,vw=round(view.clientWidth*ratio),vh=round(view.clientHeight*ratio);
+  if(!vw||!vh)return;
+  const z=hi(1,lo(22,floor(lo((vw-12)/area.w,(vh-12)/area.h))));
+  const w=area.w*z,h=area.h*z;
+  if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
+  const factor=lo(1,vw/w,vh/h)/ratio;
+  canvas.style.width=w*factor+'px';canvas.style.height=h*factor+'px';
+  const data=render(M,frame,false,!whole&&d.group!==aux),map=lut[M.theme];
+  for(let i=0;i<data.length;i++)px[i]=map[data[i]];
+  mc.putImageData(im,0,0);
+  const cx=canvas.getContext('2d');cx.imageSmoothingEnabled=false;cx.drawImage(mini,area.x,area.y,area.w,area.h,0,0,w,h);
+  const overlay=$('bkPins');
+  overlay.replaceChildren();
+  if(pinned){
+   for(let p of marks(M)){
+    const marker=document.createElement('i');
+    const left=(view.clientWidth-w*factor)/2+(p.x-area.x)*z*factor;
+    const top=(view.clientHeight-h*factor)/2+(p.y-area.y)*z*factor;
+    marker.style.cssText='left:'+left+'px;top:'+top+'px;width:'+p.w*z*factor+'px;height:'+p.h*z*factor+'px';
+    overlay.append(marker)
+   }
+  }
+  const box=$('bkBox');box.hidden=!whole;
+  if(whole){
+   box.style.left=((view.clientWidth-w*factor)/2+unit.x*z*factor)+'px';box.style.top=((view.clientHeight-h*factor)/2+unit.y*z*factor)+'px';
+   box.style.width=unit.w*z*factor+'px';box.style.height=unit.h*z*factor+'px'
+  }
+  $('bkScale').textContent=(compare?'原型　':'')+(z*factor*ratio<1?'縮小':z+'×');
+  $('bkRange').value=frame;colorRange($('bkRange'));$('bkFrame').textContent='F '+String(frame).padStart(3,'0');
+  for(let b of $('bkCues').children)active(b,+b.dataset.f===frame);
+  active($('bkDetail'),!whole);active($('bkAll'),whole)
+ }
+ let checked='',checking=0;
+ function checkKey(){return JSON.stringify([source.seed,edits])}
+ function build(){
+  if(checked!==checkKey()){
+   checked='';checking++;$('bkCheck').disabled=false;
+   $('bkResult').textContent='編集中の #'+source.seed+' で重なりとループを確認'
+  }
+  machine=generate({seed:source.seed,theme:cfg.theme,edits},d.k);compare=false;state();preview()
+ }
+ function playBook(on){
+  playing=on;stampTime=0;elapsed=0;$('bkPlay').innerHTML=icon(on?'pause':'play')
+ }
+ function seekBook(f){playBook(false);frame=mod(f,156);preview()}
+ function tickBook(t){
+  if(!book.open)return;
+  if(playing&&!document.hidden&&$('bkAsk').hidden){
+   if(stampTime)elapsed+=lo(175,t-stampTime)*+$('bkSpeed').value;
+   if(elapsed>=50){frame=mod(frame+floor(elapsed/50),156);elapsed%=50;preview()}
+  }
+  stampTime=t;request=requestAnimationFrame(tickBook)
+ }
+ function choose(k,n=0,jump=true){
+  d=parts[k];lastPart=k;source=sample(k);demo=source.seed!==cfg.seed;id=mod(n,source.list.length);unit=source.list[id];
+  origin=generate({seed:source.seed,theme:cfg.theme},k);
+  $('bkJump').value=k;$('bkName').textContent=d.name;
+  $('bkGroup').textContent=num(keys.indexOf(k)+1)+'　/　'+d.group;
+  $('bkAbout').textContent=d.about+(demo?' 現在の機械にこの実例がないため、見本で表示しています。':'');
+  $('bkSource').textContent=(demo?'見本':'現在の機械')+'　#'+source.seed;
+  $('bkPlace').textContent=num(id+1)+' / '+num(source.list.length);
+  $('bkInstances').hidden=source.list.length<2;
+  $('bkControl').textContent=d.control;
+  $('bkModes').replaceChildren();d.choices.forEach((name,i)=>{
+   let b=document.createElement('button');b.textContent=name;b.onclick=()=>update({v:i});$('bkModes').append(b)
+  });
+  $('bkTile').textContent=d.label;$('bkSize').textContent=d.w+' × '+d.h+' px';
+  $('bkHint').textContent='ドラッグで描画、右クリックで消去。'+(origin.flip?'機械では左右反転します。':'');
+  $('bkCues').replaceChildren();for(let [label,f] of unit.cues){
+   let b=document.createElement('button');b.innerHTML='<span>'+label+'</span> <small>F '+String(f).padStart(3,'0')+'</small>';b.dataset.f=f;b.onclick=()=>seekBook(f);$('bkCues').append(b)
+  }
+  if(jump)frame=unit.cues[k==='elevator'||k==='jack'||k==='die'?1:0][1];
+  build();
+  const sel=book.querySelector('[data-part="'+k+'"]');
+  if(sel.offsetWidth)sel.scrollIntoView({block:'nearest'});else if(jump)$('bkJump').parentNode.scrollTop=0
+ }
+ function push(before){
+  undo.push({k:d.k,before,after:edits});if(undo.length>120)undo.shift();redo=[]
+ }
+ function update(p,save=true){
+  const before=edits,entry={v:0,p:d.p,...edits[d.k],...p};
+  edits=cleanParts({...edits,[d.k]:entry})||{};
+  if(isEqual(before,edits))return;
+  if(save)push(before);build()
+ }
+ function stepHistory(from,to,prop){
+  if(!from.length||stroke)return;
+  const change=from.pop();to.push(change);edits=change[prop];choose(change.k,change.k===d.k?id:0,false)
+ }
+ function pixelAt(e){
+  const r=grid.getBoundingClientRect();
+  return [clamp(floor((e.clientX-r.left)*d.w/r.width),0,d.w-1),clamp(floor((e.clientY-r.top)*d.h/r.height),0,d.h-1)]
+ }
+ function paintAt(e){
+  const [x,y]=pixelAt(e),[a,b]=stroke.last,n=hi(1,abs(x-a),abs(y-b)),p=(edits[d.k]?.p||d.p).split('');
+  for(let j=0;j<=n;j++)p[mix(b,y,j/n)*d.w+mix(a,x,j/n)]=stroke.color;
+  stroke.last=[x,y];update({p:p.join('')},false)
+ }
+ grid.oncontextmenu=e=>e.preventDefault();
+ grid.onpointerdown=e=>{
+  if(stroke||e.button===1)return;
+  e.preventDefault();grid.setPointerCapture(e.pointerId);stroke={before:edits,last:pixelAt(e),color:e.button===2?0:pen};
+  paintAt(e)
+ };
+ grid.onpointermove=e=>{if(stroke&&grid.hasPointerCapture(e.pointerId))paintAt(e)};
+ grid.onlostpointercapture=()=>{if(stroke&&!isEqual(stroke.before,edits))push(stroke.before);stroke=null;state()};
+ $('bkMirror').onclick=()=>{
+  const p=edits[d.k]?.p||d.p;
+  update({p:Array.from(p,(_,i)=>p[(floor(i/d.w)+1)*d.w-1-i%d.w]).join('')})
+ };
+ $('bkInvert').onclick=()=>update({p:Array.from(edits[d.k]?.p||d.p,c=>c==='0'?pen||1:0).join('')});
+ $('bkClean').onclick=()=>update({p:'0'.repeat(d.p.length)});
+ $('bkReset').onclick=()=>update({v:0,p:d.p});
+ $('bkUndo').onclick=()=>stepHistory(undo,redo,'before');$('bkRedo').onclick=()=>stepHistory(redo,undo,'after');
+ $('bkCompare').onclick=()=>{compare=!compare;state();preview()};
+ $('bkPin').onclick=()=>{
+  pinned=!pinned;active($('bkPin'),pinned);
+  if(pinned){
+   const M=compare?origin:machine;
+   // Catch an intermittent part, such as a carrier on the return lift.
+   for(let t=0;t<52;t++){
+    render(M,frame+t);
+    if(marks(M).length){seekBook(frame+t);return}
+   }
+  }
+  preview()
+ };
+ $('bkDetail').onclick=()=>{whole=false;preview()};$('bkAll').onclick=()=>{whole=true;preview()};
+ $('bkLast').onclick=()=>choose(d.k,id-1);$('bkNext').onclick=()=>choose(d.k,id+1);
+ $('bkPlay').onclick=()=>playBook(!playing);
+ $('bkRange').oninput=e=>seekBook(+e.target.value);
+ $('bkBack').onclick=()=>seekBook(frame-1);$('bkAhead').onclick=()=>seekBook(frame+1);
+ $('bkJump').onchange=e=>choose(e.target.value);
+ const observer=new ResizeObserver(()=>{if(book.open&&machine){drawTile();preview()}});
+ $('bkCheck').onclick=async()=>{
+  const btn=$('bkCheck'),result=$('bkResult'),m=generate({seed:source.seed,theme:cfg.theme,edits});
+  const token=++checking,occupied=new Uint8Array(W*H);
+  checked=checkKey();btn.disabled=true;
+  let first,f=0;const history={};
+  try{
+   for(;f<=m.frames;f++){
+    if(!(f%12)){
+     result.textContent='検査中　'+f+' / '+m.frames;
+     await new Promise(resolve=>requestAnimationFrame(resolve));
+     if(token!==checking)return
+    }
+    const pixels=render(m,f,history);
+    occupied.fill(0);
+    for(let b of m.positions){
+     if(!Number.isInteger(b.x)||!Number.isInteger(b.y)||b.x<0||b.y<0||b.x+6>W||b.y+6>H)throw Error();
+     for(let y=b.y;y<b.y+6;y++)for(let i=y*W+b.x;i<y*W+b.x+6;i++)if(occupied[i]++)throw Error()
+    }
+    if(!f)first=pixels.slice();
+    if(f===m.frames&&!first.every((v,i)=>v===pixels[i]))throw Error()
+   }
+   result.textContent='#'+m.seed+'　全'+m.frames+'コマで重なりなし。ループ一致'
+  }catch{
+   result.textContent=f===m.frames?'ループの境界を確認してください':'F '+f+' 付近で移動中の干渉または範囲外の矩形を検出';
+   compare=false;whole=true;state();seekBook(f)
+  }finally{if(token===checking)btn.disabled=false}
+ };
+ function closeBook(){
+  checking++;
+  cancelAnimationFrame(request);observer.disconnect();book.close();book.replaceChildren();then=performance.now();paint()
+ }
+ function leave(){
+  if(isEqual(edits,initial))closeBook();
+  else{$('bkAsk').hidden=false;$('bkStay').focus()}
+ }
+ $('bkClose').onclick=leave;
+ book.oncancel=e=>{e.preventDefault();if(!$('bkAsk').hidden)$('bkAsk').hidden=true;else leave()};
+ $('bkStay').onclick=()=>{$('bkAsk').hidden=true;$('bkClose').focus()};
+ $('bkDiscard').onclick=closeBook;
+ $('bkApply').onclick=()=>{
+  change({edits},false);closeBook();note('機構の変更を適用しました')
+ };
+ book.onkeydown=e=>{
+  if(e.key==='Escape')return;
+  if(e.key==='Tab'&&!$('bkAsk').hidden){
+   e.preventDefault();(document.activeElement===$('bkStay')?$('bkDiscard'):$('bkStay')).focus();return
+  }
+  if(!$('bkAsk').hidden)return;
+  if(e.target.matches('select,input'))return;
+  let key=e.key.toLowerCase(),action=(e.ctrlKey||e.metaKey)?(key==='z'?(e.shiftKey?'bkRedo':'bkUndo'):key==='y'?'bkRedo':null):({' ':'bkPlay',arrowleft:'bkBack',arrowright:'bkAhead'})[key];
+  if(action){e.preventDefault();$(action).click()}
+ };
+ for(let i of [1,2,3,0]){
+  if(i>1&&inks[i]===inks[1])continue;
+  let b=document.createElement('button');b.dataset.ink=i;b.innerHTML='<i style="background:#'+inks[i]+'"></i>'+['消しゴム','ペン','補助','強調'][i];
+  b.onclick=()=>{pen=i;state()};$('bkInks').append(b)
+ }
+ let group;
+ keys.forEach((k,j)=>{
+  const item=parts[k],{seed,list}=sample(k),a=list[0];
+  if(item.group!==group){
+   let h=document.createElement('div');h.className='bkCategory';h.textContent=group=item.group;$('bkIndex').append(h)
+  }
+  const option=new Option(num(j+1)+'　'+item.name+(index[k]?'':'　(見本)'),k);$('bkJump').add(option);
+  const b=document.createElement('button');b.dataset.part=k;
+  b.innerHTML='<canvas width="28" height="18"></canvas><span>'+item.name+'</span><small>'+(index[k]?num(list.length):'見本')+'</small>';
+  const m=thumb[seed]??=generate({seed,theme:cfg.theme});
+  const data=render(m,a.cues[1][1],false,item.group!==aux),c=b.firstChild.getContext('2d'),img=c.createImageData(28,18),p=new Uint32Array(img.data.buffer);
+  let tx=a.tx,ty=a.ty;
+  if(k==='cell'){ty=a.y+a.h-9;tx=round(a.x+a.w/2)}
+  if(k==='drop'||k==='jack'){ty=a.y+a.h-11}
+  if(k==='belt'||k==='wide'||k==='lift'||k==='elevator'){tx=round(a.x+a.w/2);ty=round(a.y+a.h/2)}
+  for(let y=0;y<18;y++)for(let x=0;x<28;x++){
+   const i=(clamp(ty-9,0,H-18)+y)*W+clamp(tx-14,0,W-28)+x;p[y*28+x]=lut[cfg.theme][data[i]]
+  }
+  c.putImageData(img,0,0);b.onclick=()=>choose(k);$('bkIndex').append(b)
+ });
+ book.showModal();choose(lastPart);observer.observe(view);observer.observe(grid.parentNode);
+ request=requestAnimationFrame(tickBook)
+}
+$('atlas').onclick=openBook;
+if(location.hash==='#book')openBook();
+
+</script></body></html>
